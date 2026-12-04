@@ -70,24 +70,25 @@ namespace RacingGame
             return Mathf.Sin(2f * Mathf.PI * notes[i] * lt) * Mathf.Exp(-lt * 8f) * 0.7f;
         });
 
-        // ---------- player car loops (built on first race, not at menu load) ----------
+        // ---------- car loops (built on first race, not at menu load) ----------
         private static AudioClip engineRich, screech, wind, nitroHiss, buggyMotor, armoredMotor, tankMotor;
 
+        /// <summary>Engine loop per body class: the recorded loop (Tools/audio/vehicle-weapon-sfx), else the synth one.</summary>
         public static AudioClip EngineFor(BodyClass body)
         {
             switch (body)
             {
                 case BodyClass.Buggy:
-                    return buggyMotor ??= Loop("motor_buggy", 1f, t =>
-                        .33f * Saw(92f, t) + .19f * Mathf.Sin(2f * Mathf.PI * 276f * t) + .09f * Saw(184f, t));
+                    return SfxLibrary.Get("motor_buggy") ?? (buggyMotor ??= Loop("motor_buggy", 1f, t =>
+                        .33f * Saw(92f, t) + .19f * Mathf.Sin(2f * Mathf.PI * 276f * t) + .09f * Saw(184f, t)));
                 case BodyClass.Armored:
-                    return armoredMotor ??= Loop("motor_armored", 1f, t =>
+                    return SfxLibrary.Get("motor_armored") ?? (armoredMotor ??= Loop("motor_armored", 1f, t =>
                         .39f * Mathf.Sin(2f * Mathf.PI * 46f * t) + .19f * Saw(92f, t)
-                        + .13f * Mathf.Sin(2f * Mathf.PI * 138f * t) * (.5f + .5f * Mathf.Cos(2f * Mathf.PI * 23f * t)));
+                        + .13f * Mathf.Sin(2f * Mathf.PI * 138f * t) * (.5f + .5f * Mathf.Cos(2f * Mathf.PI * 23f * t))));
                 case BodyClass.Tank:
-                    return tankMotor ??= Loop("motor_tank", 1f, t =>
+                    return SfxLibrary.Get("motor_tank") ?? (tankMotor ??= Loop("motor_tank", 1f, t =>
                         (.41f * Mathf.Sin(2f * Mathf.PI * 34f * t) + .26f * Saw(68f, t))
-                        * (.74f + .26f * Mathf.Cos(2f * Mathf.PI * 8f * t)));
+                        * (.74f + .26f * Mathf.Cos(2f * Mathf.PI * 8f * t))));
                 default: return EngineRich;
             }
         }
@@ -109,6 +110,8 @@ namespace RacingGame
         private static AudioClip asphaltRoll, sandRoll, bridgeRoll;
         public static AudioClip TireRoll(TireSurface surface)
         {
+            var recorded = SfxLibrary.Get(surface == TireSurface.Bridge ? "tire_bridge" : surface == TireSurface.Sand ? "tire_sand" : "tire_asphalt");
+            if (recorded != null) return recorded;
             if (surface == TireSurface.Bridge)
                 return bridgeRoll ??= Loop("tire_bridge", 1f, t => Mathf.Exp(-((t * 8f) % 1f) * 21f)
                     * (.6f * Mathf.Sin(2f * Mathf.PI * 155f * t) + .17f * Noise()));
@@ -119,8 +122,9 @@ namespace RacingGame
             return asphaltRoll ??= Loop("tire_asphalt", 1f, t => smooth = .79f * smooth + .21f * Noise());
         }
 
-        /// <summary>Tyre squeal: band-limited noise (running average) plus a wavering 1.1 kHz tone.</summary>
-        public static AudioClip Screech
+        /// <summary>Tyre squeal: the recorded skid loop, else band-limited noise (running average) plus a wavering 1.1 kHz tone.</summary>
+        public static AudioClip Screech => SfxLibrary.Get("tire_screech") ?? SynthScreech;
+        private static AudioClip SynthScreech
         {
             get
             {
@@ -157,6 +161,25 @@ namespace RacingGame
             float sweep = Mathf.Sin(2f * Mathf.PI * (300f * t + 250f * t * t));
             return (Noise() * 0.55f + sweep * 0.3f) * env;
         });
+
+        // ---------- pickups and the garage shop (the old shared ding/beep stay as fallbacks) ----------
+        public static AudioClip PickupFor(PickupKind kind)
+        {
+            switch (kind)
+            {
+                case PickupKind.Health: return SfxLibrary.Get("pickup_health") ?? LapDing;
+                case PickupKind.Ammo: return SfxLibrary.Get("pickup_ammo") ?? LapDing;
+                case PickupKind.Nitro: return SfxLibrary.Get("pickup_nitro") ?? LapDing;
+                default: return SfxLibrary.Get("pickup") ?? LapDing;
+            }
+        }
+
+        /// <summary>Coins: something bought.</summary>
+        public static AudioClip Purchase => SfxLibrary.Get("shop_buy") ?? LapDing;
+        /// <summary>A part, body, weapon or paint put on the car (bought earlier, unlocked or tried).</summary>
+        public static AudioClip Equip => SfxLibrary.Get("shop_equip") ?? Beep;
+        /// <summary>Not enough coins.</summary>
+        public static AudioClip Denied => SfxLibrary.Get("shop_denied") ?? Beep;
 
         // ---------- combat feedback ----------
         private static AudioClip[] hits;

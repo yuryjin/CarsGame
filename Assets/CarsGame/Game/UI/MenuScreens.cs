@@ -701,7 +701,7 @@ namespace RacingGame
             if (save == null || (int)build < 0 || (int)build > 3) return false;
             PlayerProgression.SelectBuild(save.Data.progress, build);
             save.MarkDirty();
-            SfxPlayer.Instance.PlayUi(SfxSynth.Beep);
+            SfxPlayer.Instance.PlayUi(SfxSynth.Equip);
             Show("garage");
             return true;
         }
@@ -713,9 +713,9 @@ namespace RacingGame
             if (save.Data.progress.upgrades == null || save.Data.progress.upgrades.Length < 3) save.Data.progress.upgrades = new int[3];
             if (UpgradeCatalog.TryBuy(save.Data.progress.upgrades, kind, save.Data.Coins, out int cost))
             {
-                save.Local.coinsSpent += cost; save.MarkDirty(); SfxPlayer.Instance.PlayUi(SfxSynth.LapDing); Show("garage"); return true;
+                save.Local.coinsSpent += cost; save.MarkDirty(); SfxPlayer.Instance.PlayUi(SfxSynth.Purchase); Show("garage"); return true;
             }
-            Toast(Loc.Get("garage.not_enough")); return false;
+            Toast(Loc.Get("garage.not_enough")); SfxPlayer.Instance.PlayUi(SfxSynth.Denied); return false;
         }
 
         public bool BuyWeapon(WeaponKind kind)
@@ -741,9 +741,9 @@ namespace RacingGame
                     else if (kind == WeaponKind.FreezeLauncher) save.Data.progress.equippedSecondary = (int)SecondaryWeaponType.FreezeLauncher;
                     else if (kind == WeaponKind.RemoteCharge) save.Data.progress.equippedSecondary = (int)SecondaryWeaponType.RemoteCharge;
                 }
-                save.MarkDirty(); SfxPlayer.Instance.PlayUi(SfxSynth.LapDing); Show("garage"); return true;
+                save.MarkDirty(); SfxPlayer.Instance.PlayUi(SfxSynth.Purchase); Show("garage"); return true;
             }
-            Toast(Loc.Get("garage.not_enough")); return false;
+            Toast(Loc.Get("garage.not_enough")); SfxPlayer.Instance.PlayUi(SfxSynth.Denied); return false;
         }
 
         public bool EquipWeapon(WeaponKind kind)
@@ -771,7 +771,7 @@ namespace RacingGame
             }
 
             save.MarkDirty();
-            SfxPlayer.Instance.PlayUi(SfxSynth.Beep);
+            SfxPlayer.Instance.PlayUi(SfxSynth.Equip);
             Show("garage");
             return true;
         }

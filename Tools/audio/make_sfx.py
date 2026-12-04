@@ -6,7 +6,11 @@ first run. Each clip is cut, layered, faded, peak-normalized and written as mono
 keeps the whole set small (the Yandex zip has a size budget). Clip names are what SfxLibrary loads; a missing
 clip falls back to the procedural SfxSynth sound, so the game never goes silent.
 
-Usage: python3 Tools/audio/make_sfx.py      (needs numpy, ffmpeg, curl, unzip)
+Prepared local clips (Tools/audio/vehicle-weapon-sfx, Tools/audio/pickup-shop-sfx; licences in their CREDITS.txt)
+are encoded too: loops as they are, one-shots trimmed and normalized like the rest.
+
+Usage: python3 Tools/audio/make_sfx.py           (needs numpy, ffmpeg, curl, unzip)
+       python3 Tools/audio/make_sfx.py --local   (only the local clips, nothing is downloaded)
 """
 import os
 import subprocess
@@ -18,6 +22,7 @@ SR = 22050
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "Assets", "CarsGame", "Resources", "Sfx")
 SRC = os.path.expanduser("~/.cache/cars-audio-src")
+HERE = os.path.dirname(os.path.abspath(__file__))
 RNG = np.random.default_rng(11)
 
 KENNEY = {  # pack -> page (zip link is scraped from the page, as the site versions it)
@@ -56,7 +61,7 @@ def fetch():
 
 def load(rel, start=0.0, dur=None, speed=1.0):
     """Mono float at SR; speed > 1 raises pitch and shortens (tape-style resample)."""
-    path = os.path.join(SRC, rel)
+    path = os.path.join(SRC, rel)   # an absolute rel (local clips) wins over SRC
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(int(SR / speed)),
                           "-f", "f32le", "-"], capture_output=True, check=True).stdout
     x = np.frombuffer(raw, "<f4").astype(np.float64)
@@ -165,8 +170,34 @@ def build():
     return c
 
 
+# Local, already edited clips: folder -> (loops, one-shots). Loops are encoded untouched (their seams are cut).
+LOCAL = {
+    "vehicle-weapon-sfx": (["motor_buggy", "motor_armored", "motor_tank", "tire_asphalt", "tire_sand", "tire_bridge",
+                            "tire_screech"], ["fire_chicken", "fire_confetti", "fire_harpoon"]),
+    "pickup-shop-sfx": ([], ["pickup_health", "pickup_ammo", "pickup_nitro", "shop_buy", "shop_equip", "shop_denied"]),
+}
+LOOPS = {"engine_loop"} | {n for loops, _ in LOCAL.values() for n in loops}
+
+
+def trim_tail(x, floor=0.01, keep=0.06):
+    """Generated one-shots are padded to the requested length: cut after the last audible 10 ms, then fade."""
+    env = np.convolve(np.abs(x), np.ones(220) / 220, "same")
+    end = min(len(x), int(np.nonzero(env > floor * np.max(np.abs(x)))[0][-1] + keep * SR))
+    return fade(x[:end], fout=keep)
+
+
+def build_local():
+    c = {}
+    for folder, (loops, shots) in LOCAL.items():
+        for name in loops:
+            c[name] = load(os.path.join(HERE, folder, name + ".wav"))
+        for name in shots:
+            c[name] = trim_tail(load(os.path.join(HERE, folder, name + ".wav")))
+    return c
+
+
 def write(name, x):
-    if name != "engine_loop":
+    if name not in LOOPS:
         # Source files often start with ~0.1 s of silence: a gun must sound on the frame it fires.
         lead = max(0, int(np.argmax(np.abs(x) > 0.02 * np.max(np.abs(x)))) - int(0.001 * SR))
         x = x[lead:]
@@ -204,9 +235,11 @@ AudioImporter:
 
 
 def main():
-    fetch()
+    local_only = "--local" in sys.argv[1:]
+    if not local_only:
+        fetch()
     os.makedirs(OUT, exist_ok=True)
-    clips = build()
+    clips = build_local() if local_only else {**build(), **build_local()}
     total = 0
     for name, x in sorted(clips.items()):
         size, secs = write(name, x)
@@ -217,14 +250,19 @@ def main():
             open(meta, "w").write(META.format(guid=uuid.uuid4().hex))
         print(f"{name:14s} {secs:5.2f} s {size // 1024:4d} KB")
     print(f"total {total // 1024} KB, {len(clips)} clips")
+    if local_only:
+        return 0
     with open(os.path.join(ROOT, "Tools", "audio", "SFX_SOURCES.md"), "w") as f:
-        f.write("# Sound effect sources\n\nBuilt by `Tools/audio/make_sfx.py`. All inputs are CC0 (public domain dedication).\n\n")
+        f.write("# Sound effect sources\n\nBuilt by `Tools/audio/make_sfx.py`. Downloaded inputs are CC0 (public domain dedication).\n\n")
         f.write("| Source | License | Used for |\n|---|---|---|\n")
         f.write("| Kenney — Sci-Fi Sounds, Impact Sounds, Interface Sounds, Digital Audio (kenney.nl) | CC0 1.0 | lasers, zaps, explosions, impacts, shield, nitro, pickup, trap drop |\n")
         f.write("| domasx2 — racing car engine sound loops (opengameart.org/content/racing-car-engine-sound-loops), cut from a pdsounds.org public-domain recording | CC0 1.0 | engine loop |\n")
         f.write("| Gunshots (opengameart.org/content/gunshots) | CC0 1.0 | cannon, heavy cannon, pistol |\n")
         f.write("| Gunshot Sounds (opengameart.org/content/gunshot-sounds) | CC0 1.0 | machine gun, autocannon, shotgun, sniper |\n")
         f.write("\nSynthesized layers (numpy, no source): cannon/launcher thump, melee whoosh, saw buzz.\n")
+        f.write("\nLocal clips (motors, tyres, chicken/confetti/harpoon, pickups, shop) list their sources and licences in\n"
+                "`Tools/audio/vehicle-weapon-sfx/CREDITS.txt` and `Tools/audio/pickup-shop-sfx/CREDITS.txt`. Two of them are\n"
+                "CC BY 3.0 (motor_tank, tire_screech) and need the attribution shown to players.\n")
 
 
 if __name__ == "__main__":

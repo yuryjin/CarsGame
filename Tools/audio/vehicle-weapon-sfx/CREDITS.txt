@@ -1,0 +1,52 @@
+CarsGame — моторы, шины и оружие
+
+Все клипы в формате WAV PCM, 22 050 Гц, 16 бит, моно.
+motor_* и tire_* рассчитаны на непрерывное повторение. fire_* воспроизводятся один раз при запуске.
+
+Записи из библиотек
+
+motor_buggy.wav
+«Quad Bike_ATV Engine.wav» — Alex Fitzwater (Alex_hears_things), needle media.
+https://freesound.org/people/Alex_hears_things/sounds/379915/
+CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
+Основа — ровный участок записи квадроцикла из HQ MP3-превью автора на Freesound.
+Выделен фрагмент, обработан стык петли, выровнен уровень, выполнен экспорт в моно WAV.
+
+motor_armored.wav
+«Truck_Idle.ogg» — FreeCarSoundsGaming.
+https://freesound.org/people/FreeCarSoundsGaming/sounds/535044/
+CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
+Для броневика использован грузовой двигатель на холостом ходу из HQ MP3-превью на Freesound.
+Выделен фрагмент, обработан стык петли, выровнен уровень, выполнен экспорт в моно WAV.
+
+motor_tank.wav
+«Engine-loop heavy vehicle/tank» — Nayckron и qubodup.
+https://opengameart.org/content/engine-loop-heavy-vehicletank
+CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/
+Автор адаптировал запись автомобильного двигателя для тяжёлой машины.
+Для CarsGame выделен фрагмент, обработан стык петли, выровнен уровень, выполнен экспорт в моно WAV.
+
+tire_screech.wav
+«Car tire squeal skid loop» — Tom Haigh (audible-edge), петлю подготовил qubodup.
+https://opengameart.org/content/car-tire-squeal-skid-loop
+CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/
+Исходная запись — «Chrysler LHS tire squeal 04 (04-25-2009).wav», Tom Haigh, CC0 1.0.
+https://freesound.org/people/audible-edge/sounds/71739/
+Для CarsGame петля пересчитана с 96 кГц, обработан стык и выровнен уровень.
+
+Эффекты, созданные в ElevenLabs Sound Effects для CarsGame, 4 декабря 2026 года
+
+tire_asphalt.wav — качение шины по сухому асфальту.
+tire_sand.wav — непрерывный шорох сухого песка под шиной.
+tire_bridge.wav — гул колёс и удары на стыках моста.
+Эти три эффекта сгенерированы в режиме Loop. Уровень и стык обработаны для повтора.
+
+fire_chicken.wav — резиновый шлепок и короткий нисходящий писк.
+fire_harpoon.wav — щелчок защёлки и отдельный слой разматывающегося троса.
+fire_confetti.wav — воздушный хлопок и отдельный слой шелеста бумаги.
+Звуки оружия и их слои сгенерированы с выключенным Loop. Финальные клипы смонтированы и сведены в моно.
+
+Для публикации двух записей CC BY 3.0 сохраните указанные названия, авторов, ссылки на работы
+и лицензию, а также сведения об обработке в доступных игроку титрах или списке источников.
+Использование сгенерированных файлов в игре регулируется условиями тарифа ElevenLabs.
+https://elevenlabs.io/creative-terms

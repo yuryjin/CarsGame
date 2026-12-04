@@ -1,6 +1,6 @@
 # Sound effect sources
 
-Built by `Tools/audio/make_sfx.py`. All inputs are CC0 (public domain dedication).
+Built by `Tools/audio/make_sfx.py`. Downloaded inputs are CC0 (public domain dedication).
 
 | Source | License | Used for |
 |---|---|---|
@@ -10,3 +10,7 @@ Built by `Tools/audio/make_sfx.py`. All inputs are CC0 (public domain dedication
 | Gunshot Sounds (opengameart.org/content/gunshot-sounds) | CC0 1.0 | machine gun, autocannon, shotgun, sniper |
 
 Synthesized layers (numpy, no source): cannon/launcher thump, melee whoosh, saw buzz.
+
+Local clips (motors, tyres, chicken/confetti/harpoon, pickups, shop) list their sources and licences in
+`Tools/audio/vehicle-weapon-sfx/CREDITS.txt` and `Tools/audio/pickup-shop-sfx/CREDITS.txt`. Two of them are
+CC BY 3.0 (motor_tank, tire_screech) and need the attribution shown to players.

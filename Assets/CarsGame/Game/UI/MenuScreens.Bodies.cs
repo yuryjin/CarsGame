@@ -137,7 +137,7 @@ namespace RacingGame
             if (save == null || !CarBodies.Owns(save.Data.progress.cosmetics, id)) return false;
             save.Data.progress.body = id;
             previewBodyId = id;
-            save.MarkDirty(); SfxPlayer.Instance.PlayUi(SfxSynth.Beep); Show("garage");
+            save.MarkDirty(); SfxPlayer.Instance.PlayUi(SfxSynth.Equip); Show("garage");
             return true;
         }
 
@@ -146,11 +146,11 @@ namespace RacingGame
             var save = PlatformGlue.Save;
             if (save == null) return false;
             save.Data.progress.cosmetics ??= new List<string>();
-            if (!CarBodies.TryBuy(save.Data.progress.cosmetics, id, save.Data.Coins, out int cost)) { Toast(Loc.Get("garage.not_enough")); return false; }
+            if (!CarBodies.TryBuy(save.Data.progress.cosmetics, id, save.Data.Coins, out int cost)) { Toast(Loc.Get("garage.not_enough")); SfxPlayer.Instance.PlayUi(SfxSynth.Denied); return false; }
             save.Local.coinsSpent += cost;
             save.Data.progress.body = id;   // drive what you just bought
             previewBodyId = id;
-            save.MarkDirty(); SfxPlayer.Instance.PlayUi(SfxSynth.LapDing); Show("garage");
+            save.MarkDirty(); SfxPlayer.Instance.PlayUi(SfxSynth.Purchase); Show("garage");
             return true;
         }
 
@@ -164,7 +164,7 @@ namespace RacingGame
                 if (CarBodies.GrantRewarded(save.Data.progress.cosmetics, id)) { save.Data.progress.body = id; previewBodyId = id; save.MarkDirty(); }
             });
             if (this == null) return;
-            if (ok) SfxPlayer.Instance.PlayUi(SfxSynth.LapDing);
+            if (ok) SfxPlayer.Instance.PlayUi(SfxSynth.Equip);
             if (current == "garage") Show("garage");
         }
     }

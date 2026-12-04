@@ -143,7 +143,7 @@ namespace RacingGame
             {
                 bool ok = await RewardedOffers.ShowAsync(() => RewardedOffers.GrantTrial(kind), () => flow.State == FlowState.Menu);
                 if (this != null && current == "garage") Show("garage");
-                if (ok) SfxPlayer.Instance.PlayUi(SfxSynth.LapDing);
+                if (ok) SfxPlayer.Instance.PlayUi(SfxSynth.Equip);
             }, new Vector2(1f, 0f), Vector2.one, new Vector2(-300f, 4f), new Vector2(-30f, -4f), 22f, UiFactory.Positive);
         }
 
@@ -252,7 +252,7 @@ namespace RacingGame
             var save = PlatformGlue.Save;
             if (save == null) return;
             if (livery) save.Data.progress.livery = id; else save.Data.progress.paint = id;
-            save.MarkDirty(); SfxPlayer.Instance.PlayUi(SfxSynth.Beep); Show("garage");
+            save.MarkDirty(); SfxPlayer.Instance.PlayUi(SfxSynth.Equip); Show("garage");
         }
 
         public bool BuyCosmetic(bool livery, string id)
@@ -260,10 +260,10 @@ namespace RacingGame
             var save = PlatformGlue.Save;
             if (save == null) return false;
             save.Data.progress.cosmetics ??= new List<string>();
-            if (!Cosmetics.TryBuy(save.Data.progress.cosmetics, livery, id, save.Data.Coins, out int cost)) { Toast(Loc.Get("garage.not_enough")); return false; }
+            if (!Cosmetics.TryBuy(save.Data.progress.cosmetics, livery, id, save.Data.Coins, out int cost)) { Toast(Loc.Get("garage.not_enough")); SfxPlayer.Instance.PlayUi(SfxSynth.Denied); return false; }
             save.Local.coinsSpent += cost;
             if (livery) save.Data.progress.livery = id; else save.Data.progress.paint = id;   // wear what you just bought
-            save.MarkDirty(); SfxPlayer.Instance.PlayUi(SfxSynth.LapDing); Show("garage");
+            save.MarkDirty(); SfxPlayer.Instance.PlayUi(SfxSynth.Purchase); Show("garage");
             return true;
         }
 
@@ -281,7 +281,7 @@ namespace RacingGame
                 }
             });
             if (this == null) return;
-            if (ok) SfxPlayer.Instance.PlayUi(SfxSynth.LapDing);
+            if (ok) SfxPlayer.Instance.PlayUi(SfxSynth.Equip);
             if (current == "garage") Show("garage");
         }
 

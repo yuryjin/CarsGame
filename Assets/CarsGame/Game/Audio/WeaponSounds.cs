@@ -46,13 +46,13 @@ namespace RacingGame
                 case PrimaryWeaponType.AcidSprayer: return new Voice("fire_spray", 0.7f, 1.2f);
                 case PrimaryWeaponType.WaterCannon: return new Voice("fire_spray", 0.75f, 1.4f);
                 case PrimaryWeaponType.HomingRocket: return new Voice("fire_rocket", 0.85f);
-                case PrimaryWeaponType.Harpoon: return new Voice("fire_launch", 0.8f, 0.85f);
+                case PrimaryWeaponType.Harpoon: return new Voice("fire_harpoon", 0.8f);
                 case PrimaryWeaponType.GloveLauncher: return new Voice("fire_launch", 0.8f, 1.1f);
                 case PrimaryWeaponType.AnvilLauncher: return new Voice("fire_launch", 0.9f, 0.75f);
                 case PrimaryWeaponType.BowlingBall: return new Voice("fire_launch", 0.85f, 0.9f);
                 case PrimaryWeaponType.GiantBanana: return new Voice("fire_launch", 0.7f, 1.3f);
-                case PrimaryWeaponType.RubberChicken: return new Voice("fire_launch", 0.7f, 1.8f);
-                case PrimaryWeaponType.ConfettiCannon: return new Voice("fire_launch", 0.75f, 1.5f);
+                case PrimaryWeaponType.RubberChicken: return new Voice("fire_chicken", 0.75f);
+                case PrimaryWeaponType.ConfettiCannon: return new Voice("fire_confetti", 0.75f);
                 case PrimaryWeaponType.CircularSaw:
                 case PrimaryWeaponType.RicochetSaw: return new Voice("fire_saw", 0.65f, 1.2f);
                 case PrimaryWeaponType.Chainsaw: return new Voice("fire_saw", 0.7f, 0.85f);
