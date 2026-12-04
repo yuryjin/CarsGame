@@ -41,7 +41,9 @@ namespace RacingGame
         }
 
         private static AudioClip cheer;
-        public static AudioClip Cheer
+        /// <summary>The recorded crowd (Tools/audio/race-combat-sfx), else a synthesized cheer.</summary>
+        public static AudioClip Cheer => GameCues.CrowdCheer ?? SynthCheer;
+        private static AudioClip SynthCheer
         {
             get
             {

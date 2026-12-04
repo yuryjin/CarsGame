@@ -3082,6 +3082,15 @@ MonoBehaviour:
     m_Localized: Raccourci ouvert
     m_Metadata:
       m_Items: []
+  - m_Id: 33557573580173312
+    m_Localized: "Cr\xE9dits"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 33557573584367616
+    m_Localized: "Les effets sonores utilisent ces enregistrements. Merci \xE0 leurs
+      auteurs."
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

@@ -6,11 +6,11 @@ first run. Each clip is cut, layered, faded, peak-normalized and written as mono
 keeps the whole set small (the Yandex zip has a size budget). Clip names are what SfxLibrary loads; a missing
 clip falls back to the procedural SfxSynth sound, so the game never goes silent.
 
-Prepared local clips (Tools/audio/vehicle-weapon-sfx, Tools/audio/pickup-shop-sfx; licences in their CREDITS.txt)
+Prepared local clips (Tools/audio/vehicle-weapon-sfx, pickup-shop-sfx, race-combat-sfx; licences in their CREDITS.txt)
 are encoded too: loops as they are, one-shots trimmed and normalized like the rest.
 
 Usage: python3 Tools/audio/make_sfx.py           (needs numpy, ffmpeg, curl, unzip)
-       python3 Tools/audio/make_sfx.py --local   (only the local clips, nothing is downloaded)
+       python3 Tools/audio/make_sfx.py --local   (only local clips whose .wav is newer than the .ogg; no download)
 """
 import os
 import subprocess
@@ -175,6 +175,10 @@ LOCAL = {
     "vehicle-weapon-sfx": (["motor_buggy", "motor_armored", "motor_tank", "tire_asphalt", "tire_sand", "tire_bridge",
                             "tire_screech"], ["fire_chicken", "fire_confetti", "fire_harpoon"]),
     "pickup-shop-sfx": ([], ["pickup_health", "pickup_ammo", "pickup_nitro", "shop_buy", "shop_equip", "shop_denied"]),
+    "race-combat-sfx": (["siren_loop", "train_clatter"],
+                        ["pos_gain", "pos_loss", "drift_boost", "land_thud", "wrong_way", "eliminated", "hit_wall", "ricochet",
+                         "lock_on", "ammo_empty", "status_freeze", "status_emp", "status_puncture", "status_slow", "mine_beep",
+                         "respawn", "result_star", "coin_tick", "record_fanfare", "boss_roar", "boss_charge", "crowd_cheer"]),
 }
 LOOPS = {"engine_loop"} | {n for loops, _ in LOCAL.values() for n in loops}
 
@@ -186,13 +190,16 @@ def trim_tail(x, floor=0.01, keep=0.06):
     return fade(x[:end], fout=keep)
 
 
-def build_local():
+def build_local(skip_fresh=False):
+    """skip_fresh: leave an .ogg newer than its .wav alone (Vorbis output is not byte-stable, so re-encoding churns Git)."""
     c = {}
     for folder, (loops, shots) in LOCAL.items():
-        for name in loops:
-            c[name] = load(os.path.join(HERE, folder, name + ".wav"))
-        for name in shots:
-            c[name] = trim_tail(load(os.path.join(HERE, folder, name + ".wav")))
+        for name in loops + shots:
+            src, dst = os.path.join(HERE, folder, name + ".wav"), os.path.join(OUT, name + ".ogg")
+            if skip_fresh and os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
+                continue
+            x = load(src)
+            c[name] = x if name in loops else trim_tail(x)
     return c
 
 
@@ -219,7 +226,7 @@ AudioImporter:
     sampleRateSetting: 0
     sampleRateOverride: 22050
     compressionFormat: 1
-    quality: 0.5
+    quality: {quality}
     conversionMode: 0
   platformSettingOverrides: {{}}
   forceToMono: 1
@@ -239,7 +246,7 @@ def main():
     if not local_only:
         fetch()
     os.makedirs(OUT, exist_ok=True)
-    clips = build_local() if local_only else {**build(), **build_local()}
+    clips = build_local(skip_fresh=True) if local_only else {**build(), **build_local()}
     total = 0
     for name, x in sorted(clips.items()):
         size, secs = write(name, x)
@@ -247,7 +254,8 @@ def main():
         meta = os.path.join(OUT, name + ".ogg.meta")
         if not os.path.exists(meta):
             import uuid
-            open(meta, "w").write(META.format(guid=uuid.uuid4().hex))
+            # Loops are long noise-like beds: WebGL's AAC at quality 0.5 spends ~128 kbit/s on them.
+            open(meta, "w").write(META.format(guid=uuid.uuid4().hex, quality=0.25 if name in LOOPS else 0.5))
         print(f"{name:14s} {secs:5.2f} s {size // 1024:4d} KB")
     print(f"total {total // 1024} KB, {len(clips)} clips")
     if local_only:
@@ -261,7 +269,7 @@ def main():
         f.write("| Gunshot Sounds (opengameart.org/content/gunshot-sounds) | CC0 1.0 | machine gun, autocannon, shotgun, sniper |\n")
         f.write("\nSynthesized layers (numpy, no source): cannon/launcher thump, melee whoosh, saw buzz.\n")
         f.write("\nLocal clips (motors, tyres, chicken/confetti/harpoon, pickups, shop) list their sources and licences in\n"
-                "`Tools/audio/vehicle-weapon-sfx/CREDITS.txt` and `Tools/audio/pickup-shop-sfx/CREDITS.txt`. Two of them are\n"
+                "the CREDITS.txt of `Tools/audio/vehicle-weapon-sfx`, `pickup-shop-sfx` and `race-combat-sfx`. Two of them are\n"
                 "CC BY 3.0 (motor_tank, tire_screech) and need the attribution shown to players.\n")
 
 

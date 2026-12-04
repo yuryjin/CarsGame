@@ -261,7 +261,11 @@ namespace RacingGame
                 Deactivate();
                 return;
             }
-            if (health == null && collision.contactCount > 0 && TryRicochet(collision.GetContact(0).normal)) return;
+            if (health == null && collision.contactCount > 0 && TryRicochet(collision.GetContact(0).normal))
+            {
+                if (Application.isPlaying) SfxPlayer.Instance.Play(GameCues.Ricochet, collision.GetContact(0).point, 0.6f, 0.9f + 0.08f * RicochetsRemaining);
+                return;
+            }
             consumed = true;
             // Same side of a co-op mission: no friendly fire (untagged cars and owner-less shells stay hostile to all).
             bool isCarTarget = health != null && health.gameObject != owner && Teams.Hostile(owner, health.gameObject);
@@ -300,6 +304,8 @@ namespace RacingGame
             {
                 EffectPool.Instance.PlayShellImpact(collision.GetContact(0).point);
             }
+            if (health == null && Application.isPlaying)   // walls, ground and props; car hits sound through their health
+                SfxPlayer.Instance.Play(GameCues.WallHit, collision.GetContact(0).point, 0.5f, 0.92f + 0.06f * (Time.frameCount % 3));
             Deactivate();
         }
 

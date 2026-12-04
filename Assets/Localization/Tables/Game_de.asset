@@ -3075,6 +3075,14 @@ MonoBehaviour:
     m_Localized: "Abk\xFCrzung offen"
     m_Metadata:
       m_Items: []
+  - m_Id: 33557573580173312
+    m_Localized: Mitwirkende
+    m_Metadata:
+      m_Items: []
+  - m_Id: 33557573584367616
+    m_Localized: Die Soundeffekte verwenden diese Aufnahmen. Danke an ihre Urheber.
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

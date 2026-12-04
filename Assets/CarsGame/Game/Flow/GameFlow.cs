@@ -93,6 +93,7 @@ namespace RacingGame
             if (GetComponent<DebugBus>() == null) gameObject.AddComponent<DebugBus>();   // QA channel; idle until the page sends a command
             if (GetComponent<OnboardingHints>() == null) gameObject.AddComponent<OnboardingHints>();
             if (GetComponent<PerfectStart>() == null) gameObject.AddComponent<PerfectStart>();
+            if (GetComponent<ResultsAudio>() == null) gameObject.AddComponent<ResultsAudio>();
             speedFx = GetComponent<SpeedFx>() ?? gameObject.AddComponent<SpeedFx>();
             overlays = GetComponent<RaceOverlays>() ?? gameObject.AddComponent<RaceOverlays>();
             events = MergeResourceEvents(events);
@@ -533,6 +534,7 @@ namespace RacingGame
             }
 
             if (playerCar.GetComponent<PlayerEffects>() == null) playerCar.gameObject.AddComponent<PlayerEffects>();
+            if (playerCar.GetComponent<PlayerRaceCues>() == null) playerCar.gameObject.AddComponent<PlayerRaceCues>();
             // Engine, tyres and wind for the player; revs with the pedal during the countdown.
             playerEngine = playerCar.GetComponent<EngineAudio>() ?? playerCar.gameObject.AddComponent<EngineAudio>();
             playerEngine.SetRunning(true);
@@ -591,7 +593,7 @@ namespace RacingGame
         private void OnDriftBoost(int stage, float seconds)
         {
             if (hud != null) hud.ShowEvent(Loc.Format("hud.drift_boost", "n", stage), DriftColors[Mathf.Clamp(stage, 0, 3)]);
-            SfxPlayer.Instance.PlayUi(SfxSynth.Go, 0.35f + 0.15f * stage, 1f + 0.1f * stage);
+            SfxPlayer.Instance.PlayUi(GameCues.DriftBoost, 0.35f + 0.15f * stage, 0.95f + 0.05f * stage);
             var impulse = Camera.main != null ? Camera.main.GetComponent<CameraImpulse>() : null;
             if (impulse != null) impulse.AddImpulse(0.05f * stage);
         }

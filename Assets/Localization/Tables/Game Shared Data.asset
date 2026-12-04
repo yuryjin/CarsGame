@@ -3007,6 +3007,14 @@ MonoBehaviour:
     m_Key: volcano.shortcut_open
     m_Metadata:
       m_Items: []
+  - m_Id: 33557573580173312
+    m_Key: credits.title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 33557573584367616
+    m_Key: credits.sounds
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items:
     - rid: 4771536372321223228

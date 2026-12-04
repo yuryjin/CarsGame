@@ -2337,7 +2337,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 29714648886751232
-    m_Localized: "Seu dano ao n\xFAcleo {d}  \xB7  Esta\xE7\xF5es destru\xEDdas {s}
+    m_Localized: "Seu dano ao n\xFAcleo {d}  \xB7  Esta\xE7\xF5es destru\xEDdas {s} 
       \xB7  Aliados salvos {a}"
     m_Metadata:
       m_Items: []
@@ -3077,6 +3077,15 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 29752733641027601
     m_Localized: Atalho aberto
+    m_Metadata:
+      m_Items: []
+  - m_Id: 33557573580173312
+    m_Localized: "Cr\xE9ditos"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 33557573584367616
+    m_Localized: "Os efeitos sonoros usam estas grava\xE7\xF5es. Obrigado aos seus
+      autores."
     m_Metadata:
       m_Items: []
   references:

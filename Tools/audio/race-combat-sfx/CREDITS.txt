@@ -1,0 +1,17 @@
+CarsGame — гонка, бой, результаты, режимы, толпа
+
+Все клипы в формате WAV PCM, 22 050 Гц, 16 бит, моно. siren_loop и train_clatter рассчитаны на непрерывное
+повторение (сгенерированы в режиме Loop), остальные воспроизводятся один раз.
+Tools/audio/make_sfx.py --local обрезает тишину и хвост одиночных клипов, нормализует и пишет Resources/Sfx/<имя>.ogg.
+
+Эффекты, созданные в ElevenLabs Sound Effects для CarsGame, 4 декабря 2026 года
+
+Гонка: pos_gain (обгон), pos_loss (потеря места), drift_boost (турбо-выхлоп дрифт-буста), land_thud (приземление),
+wrong_way (зуммер «не туда»), eliminated (выбывание), siren_loop (сирена преследователя).
+Бой: hit_wall (снаряд в стену), ricochet (рикошет), lock_on (захват цели), ammo_empty (сухой щелчок),
+status_freeze, status_emp, status_puncture, status_slow (статусы), mine_beep (писк мины), respawn (восстановление).
+Результаты: result_star (звезда), coin_tick (счёт монет), record_fanfare (фанфара рекорда).
+Окружение: train_clatter (колёса поезда), boss_roar и boss_charge (босс), crowd_cheer (трибуна).
+
+Использование сгенерированных файлов в игре регулируется условиями тарифа ElevenLabs.
+https://elevenlabs.io/creative-terms

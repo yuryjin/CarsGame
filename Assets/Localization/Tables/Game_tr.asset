@@ -3109,6 +3109,15 @@ MonoBehaviour:
     m_Localized: "Kestirme a\xE7\u0131k"
     m_Metadata:
       m_Items: []
+  - m_Id: 33557573580173312
+    m_Localized: "Eme\u011Fi ge\xE7enler"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 33557573584367616
+    m_Localized: "Ses efektlerinde bu kay\u0131tlar kullan\u0131ld\u0131. Yazarlar\u0131na
+      te\u015Fekk\xFCrler."
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

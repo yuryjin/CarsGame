@@ -149,6 +149,7 @@ namespace RacingGame
         {
             if (current == "capture-key") { Show("keys"); return true; }
             if (current == "keys") { Show("settings"); return true; }
+            if (current == "credits") { Show("settings"); return true; }
             if (GetComponent<TouchControlsPresenter>()?.CloseLayoutEditor() == true) return true;
             if (!RaceSettingsOpen) return false;
             RaceSettingsOpen = false;
@@ -243,6 +244,7 @@ namespace RacingGame
                 case "arsenal": BuildArsenal(frame); break;
                 case "settings": BuildSettings(frame); break;
                 case "keys": BuildKeySettings(frame); break;
+                case "credits": BuildCredits(frame); break;
                 case "capture-key": BuildKeyCapture(frame); break;
                 case "practice": BuildPractice(frame); break;
                 case "leaders": BuildLeaders(frame); break;
@@ -897,6 +899,8 @@ namespace RacingGame
                 }, new Vector2(i / 3f, 0f), new Vector2((i + 1f) / 3f, 1f), new Vector2(3f, 0f), new Vector2(-3f, 0f),
                     26f, currentDistance == distance ? UiFactory.Accent : UiFactory.Raised);
             }
+            UiFactory.Button(Item(content, "CreditsRow", 88f, false), "OpenCredits", Loc.Get("credits.title"),
+                () => Show("credits"), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, 28f, UiFactory.Raised);
         }
 
         private static RectTransform SettingValue(Transform content, string name, string key)

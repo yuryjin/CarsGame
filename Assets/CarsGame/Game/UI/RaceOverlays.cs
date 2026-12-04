@@ -148,7 +148,7 @@ namespace RacingGame
                 if (aimed) aimedText.text = Loc.Get("hud.aimed");
                 aimedPanel.gameObject.SetActive(aimed);
                 foreach (var e in aimedEdges) e.gameObject.SetActive(aimed);
-                if (aimed) SfxPlayer.Instance.PlayUi(SfxSynth.Beep, 0.45f, 1.6f);
+                if (aimed) SfxPlayer.Instance.PlayUi(GameCues.LockOn, 0.5f);
             }
             if (!aimed) return;
             float pulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f * 4f);

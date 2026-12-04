@@ -11,6 +11,6 @@ Built by `Tools/audio/make_sfx.py`. Downloaded inputs are CC0 (public domain ded
 
 Synthesized layers (numpy, no source): cannon/launcher thump, melee whoosh, saw buzz.
 
-Local clips (motors, tyres, chicken/confetti/harpoon, pickups, shop) list their sources and licences in
-`Tools/audio/vehicle-weapon-sfx/CREDITS.txt` and `Tools/audio/pickup-shop-sfx/CREDITS.txt`. Two of them are
+Local clips (motors, tyres, weapons, pickups, shop, race, combat, results, modes, crowd) list their sources and licences in
+the CREDITS.txt of `Tools/audio/vehicle-weapon-sfx`, `pickup-shop-sfx` and `race-combat-sfx`. Two of them are
 CC BY 3.0 (motor_tank, tire_screech) and need the attribution shown to players.

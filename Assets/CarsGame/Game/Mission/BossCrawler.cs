@@ -509,6 +509,7 @@ namespace RacingGame
             {
                 target = FindHostileCar(muzzle.position, range, true, lastTargetId);
                 fireAtTick = target != null ? tick + SimulationDriver.SecondsToTicks(1.2f) : -1;
+                if (target != null && Application.isPlaying) SfxPlayer.Instance.Play(GameCues.BossCharge, muzzle.position, 0.9f);
                 if (target == null) { readyTick = tick + 25; return; }
             }
             aimPoint = Lead(muzzle.position, target.transform.position + Vector3.up * 0.6f, target.Body != null ? target.Body.linearVelocity : Vector3.zero, shellSpeed);
