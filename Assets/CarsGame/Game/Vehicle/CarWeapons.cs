@@ -281,8 +281,7 @@ namespace RacingGame
             CurrentHeat = Mathf.Clamp(CurrentHeat + amount, 0f, heatMax);
             if (!IsOverheated && CurrentHeat >= overheatThreshold)
             {
-                IsOverheated = true;
-                OverheatChanged?.Invoke(true);
+                SetHeatLock(true);
             }
             HeatChanged?.Invoke(CurrentHeat, heatMax);
         }
@@ -294,8 +293,7 @@ namespace RacingGame
                 CurrentHeat = Mathf.Max(0f, CurrentHeat - heatCooldownRate * dt);
                 if (IsOverheated && CurrentHeat <= overheatRecoveryThreshold)
                 {
-                    IsOverheated = false;
-                    OverheatChanged?.Invoke(false);
+                    SetHeatLock(false);
                 }
                 HeatChanged?.Invoke(CurrentHeat, heatMax);
             }
@@ -306,10 +304,25 @@ namespace RacingGame
             CurrentHeat = 0f;
             if (IsOverheated)
             {
-                IsOverheated = false;
-                OverheatChanged?.Invoke(false);
+                SetHeatLock(false, audible: false);
             }
             HeatChanged?.Invoke(0f, heatMax);
+        }
+
+        private void SetHeatLock(bool overheated, bool audible = true)
+        {
+            IsOverheated = overheated;
+            OverheatChanged?.Invoke(overheated);
+            if (audible && Application.isPlaying) PlayHeatCue(overheated);
+        }
+
+        public void PlayHeatCue(bool overheated)
+        {
+            if (!isActiveAndEnabled || car == null || !car.inputEnabled || !TryGetComponent<RaceParticipant>(out var participant)) return;
+            if (participant.isPlayer)
+                SfxPlayer.Instance.PlayUi(overheated ? SfxSynth.HeatVent : SfxSynth.HeatReady, .8f);
+            else if (GameFlow.RoomPlaying && !GameFlow.RoomReplica)
+                GameFlow.Room.SendHeatCue(gameObject, overheated);
         }
 
         public bool TryFireSecondary(int tick)

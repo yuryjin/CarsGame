@@ -29,6 +29,8 @@ namespace RacingGame.Tests
             public void Leave() { State = RoomState.Offline; }
             public RaceResults ReportedResult { get; private set; }
             public void ReportFinish(RaceResults result) => ReportedResult = result;
+            public bool? LastHeatCue { get; private set; }
+            public void SendHeatCue(GameObject car, bool overheated) => LastHeatCue = overheated;
         }
 
         [UnityTest, Timeout(300000)]
@@ -50,6 +52,15 @@ namespace RacingGame.Tests
                 Assert.IsTrue(flow.StartPrivateMatch(12345));
 
                 var guest = race.Participants[1];
+                guest.Car.inputEnabled = true;
+                guest.Weapons.AddHeat(100f);
+                Assert.AreEqual(true, room.LastHeatCue);
+                guest.Weapons.ResetHeat();
+                Assert.AreEqual(true, room.LastHeatCue, "A forced reset must stay silent for a guest");
+                guest.Weapons.AddHeat(100f);
+                guest.Weapons.CoolHeat(6f);
+                Assert.AreEqual(false, room.LastHeatCue);
+                guest.Car.inputEnabled = false;
                 var driving = guest.Car.InputSource;
                 Assert.IsInstanceOf<AiDriver>(driving);
                 var parked = guest.gameObject.AddComponent<ScriptedDriverInput>();
@@ -130,6 +141,30 @@ namespace RacingGame.Tests
                 Assert.AreEqual(received, p.Car.transform.position);
                 Assert.IsTrue(p.Car.ReadRoomInput(100).ResetEdge);
                 Assert.IsFalse(p.Car.ReadRoomInput(101).ResetEdge);
+                var motor = p.GetComponent<EngineAudio>();
+                var scrape = p.transform.Find("Audio_Scrape").GetComponent<AudioSource>();
+                Assert.IsNull(p.GetComponent<BarrierScrapeContact>(), "The kinematic guest consumes the host contact");
+                motor.ApplyRoomScrape(12f);
+                yield return null;
+                Assert.IsTrue(scrape.isPlaying);
+                yield return new WaitForSeconds(.3f);
+                Assert.IsFalse(scrape.isPlaying, "If the host separation is lost, the scrape expires");
+                if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+                {
+                    Assert.IsNull(p.GetComponentInChildren<CarReconstructionFx>(), "The guest waits for the host's recovery");
+                    p.Health.ApplyRoomHealth(0f, true);
+                    p.Car.ApplyRoomPose(at, facing, 0f);
+                    p.Health.ApplyRoomHealth(p.Health.maxHealth, false);
+                    var repair = p.GetComponentInChildren<CarReconstructionFx>();
+                    Assert.NotNull(repair);
+                    float until = Time.time + 2f;
+                    while (Time.time < until)
+                    {
+                        p.Health.ApplyRoomHealth(p.Health.maxHealth, false);
+                        yield return null;
+                    }
+                    Assert.IsFalse(repair.gameObject.activeSelf, "Repeated alive snapshots must let the first repair finish");
+                }
             }
             finally { flow.EnterMenu(); GameFlow.Room = saved; }
         }

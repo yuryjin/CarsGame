@@ -11,8 +11,10 @@ namespace RacingGame
         public TrainOutcome Outcome { get; private set; }
         public bool Diverted { get; private set; }
         private static readonly int RequiredTicks = SimulationDriver.SecondsToTicks(TrainMission.HoldSeconds);
+        private static readonly int TicksPerSecond = SimulationDriver.SecondsToTicks(1f);
         private int holdTicks;
         public float CaptureProgress => (float)holdTicks / RequiredTicks;
+        internal int HeldSeconds => holdTicks / TicksPerSecond;
 
         public bool TryDivert(bool playerAtSwitch, bool trainPassedSwitch)
         {
@@ -78,9 +80,17 @@ namespace RacingGame
             var car = participant != null && participant.Health != null && !participant.Health.IsDead ? participant.Car : null;
             Escort.Step(car);
             if (rules.TryDivert(car != null && Route.InSwitchZone(car.transform.position), Route.PassedSwitch)) Route.Divert();
+            int previousSecond = rules.HeldSeconds;
             rules.Step(car != null && Escort.ApproachClear && Escort.PlayerAtTail,
                 Route.AtStation && car != null && Route.InStationZone(car.transform.position), Route.AtBorder);
-            if (Outcome == TrainOutcome.Running) return;
+            if (Outcome == TrainOutcome.Running)
+            {
+                if (rules.HeldSeconds > previousSecond)
+                    SfxPlayer.Instance.PlayUi(SfxSynth.TrainRatchet, .72f, .9f + .12f * rules.HeldSeconds);
+                return;
+            }
+            if (Outcome == TrainOutcome.CapturedOnTrain)
+                SfxPlayer.Instance.PlayUi(SfxSynth.TrainLatch, .85f);
             bool captured = Outcome != TrainOutcome.Escaped;
             if (captured) Route.CollectTrophy(car.transform);
             Race.EndMission(captured);

@@ -170,6 +170,7 @@ namespace RacingGame.Net
             if (State != RoomState.Playing || now < nextFrame || race == null) return;
             nextFrame = now + (Seat == 0 ? .05f : .033f);
             if (Seat == 0) SendSnapshot(); else SendInput();
+            if (Seat == 0 && !finishSent) SendScrapeSounds();
         }
 
         private void Receive(ref DataStreamReader r)
@@ -189,6 +190,8 @@ namespace RacingGame.Net
                 State = RoomState.Playing;
                 sequence = lastSnapshot = 0; finishSent = false; nextFrame = 0f;
                 Array.Clear(Shots,0,Shots.Length); Array.Clear(CoreDamage,0,CoreDamage.Length);
+                Array.Clear(scrapeContacts, 0, scrapeContacts.Length);
+                Array.Clear(scraping, 0, scraping.Length);
                 if (flow == null || !flow.StartPrivateMatch(seed)) { Leave(); return; }
                 if (Seat == 0)
                 {
@@ -199,6 +202,8 @@ namespace RacingGame.Net
                         {
                             inputs[slot] = new RemoteInput(race.Participants[slot].Car.Cannon);
                             race.Participants[slot].Car.SetInputSource(inputs[slot]);
+                            var guest = race.Participants[slot].gameObject;
+                            scrapeContacts[slot] = guest.GetComponent<BarrierScrapeContact>() ?? guest.AddComponent<BarrierScrapeContact>();
                         }
                 }
                 Debug.Log($"[PrivateRoom] begin {Code} seat={Seat} members={Members} seed={seed} mode={mode}");
@@ -211,6 +216,13 @@ namespace RacingGame.Net
                 if (slot > 0 && slot < 4) inputs[slot]?.Receive(ref r);
             }
             else if (type == NetProtocol.Snapshot && Seat != 0) ReadSnapshot(ref r);
+            else if (type == NetProtocol.DriverSound && Seat != 0 && r.Length == 4 && r.ReadByte() == Seat)
+            {
+                byte kind = r.ReadByte(), value = r.ReadByte();
+                if (race?.Player == null || !NetProtocol.ValidDriverSound(kind, value)) return;
+                if (kind == NetProtocol.HeatSound) race.Player.Weapons.PlayHeatCue(value != 0);
+                else race.Player.GetComponent<EngineAudio>()?.ApplyRoomScrape(value);
+            }
             else if (type == NetProtocol.Standings && Seat != 0 && !Fortress && r.Length == 13 && race.Participants.Count == 4)
             {
                 for (int i = 0; i < NetProtocol.Seats; i++)

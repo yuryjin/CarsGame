@@ -69,6 +69,7 @@ namespace RacingGame
         private CarController controller;
         private CarStatus status;
         private CarPaint paint;
+        private CarReconstructionFx reconstruction;
         [Tooltip("Body blink on every hit that costs HP.")]
         public float hitFlashSeconds = 0.09f;
         public Color hitFlashColor = new Color(1f, 0.95f, 0.85f);
@@ -88,7 +89,12 @@ namespace RacingGame
         }
 
         private void OnEnable() { SimulationDriver.Instance.Register(this); }
-        private void OnDisable() { var d = SimulationDriver.Current; if (d != null) d.Unregister(this); }
+        private void OnDisable()
+        {
+            var d = SimulationDriver.Current;
+            if (d != null) d.Unregister(this);
+            StopReconstruction();
+        }
 
         public void SimulationStep(int tick)
         {
@@ -226,7 +232,13 @@ namespace RacingGame
         public void ApplyRoomHealth(float value, bool dead)
         {
             if (!GameFlow.RoomReplica) return;
-            if (IsDead != dead) { IsDead = dead; TintWreck(dead); }
+            if (IsDead != dead)
+            {
+                IsDead = dead;
+                if (dead) StopReconstruction();
+                TintWreck(dead);
+                if (!dead) PlayReconstruction();
+            }
             value = Mathf.Clamp(value,0f,maxHealth);
             if (Mathf.Approximately(currentHealth,value)) return;
             currentHealth = value;
@@ -267,6 +279,7 @@ namespace RacingGame
             IsDead = true;
             respawnAtTick = NowTick + SimulationDriver.SecondsToTicks(respawnDelay);
 
+            StopReconstruction();
             SetControlsEnabled(false);
             if (paint == null) paint = GetComponent<CarPaint>();
             if (paint != null) paint.CancelFlash();
@@ -337,7 +350,7 @@ namespace RacingGame
                 controller.Teleport(entrance, heading);
                 rb.linearVelocity = heading * Vector3.forward * 12.5f;
             }
-            else if (controller != null) controller.ResetCar();
+            else if (controller != null) controller.ReturnToRecoveryPose();
             if (status != null) status.ClearAllStatuses();
 
             TintWreck(false);
@@ -346,6 +359,25 @@ namespace RacingGame
 
             OnHealthChanged?.Invoke(currentHealth, maxHealth);
             OnRespawned?.Invoke();
+            PlayReconstruction();
+        }
+
+        internal void PlayReconstruction()
+        {
+            if (!Application.isPlaying || !isActiveAndEnabled || IsDead ||
+                SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
+            if (reconstruction == null)
+            {
+                var rig = new GameObject("Reconstruction") { layer = gameObject.layer };
+                rig.transform.SetParent(transform, false);
+                reconstruction = rig.AddComponent<CarReconstructionFx>();
+            }
+            reconstruction.Play();
+        }
+
+        private void StopReconstruction()
+        {
+            if (reconstruction != null) reconstruction.gameObject.SetActive(false);
         }
 
         public void SetInvulnerable(float seconds)
@@ -366,6 +398,7 @@ namespace RacingGame
 
         internal void RefreshBodyRenderers()
         {
+            StopReconstruction();
             renderers = null;
             if (IsDead) TintWreck(true);
         }
@@ -381,6 +414,7 @@ namespace RacingGame
             {
                 var r = renderers[i];
                 if (r == null || r.sharedMaterial == null) continue;
+                if (reconstruction != null && r.transform.IsChildOf(reconstruction.transform)) continue;
 
                 if (wrecked)
                 {

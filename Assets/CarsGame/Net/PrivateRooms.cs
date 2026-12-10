@@ -84,6 +84,16 @@ namespace RacingGame.Net
                 return;
             }
             if (!host || length < 1 || length > buffer.Length) return;
+            if (type == NetProtocol.DriverSound)
+            {
+                if (length != 3) return;
+                byte seat = data.ReadByte(), kind = data.ReadByte(), value = data.ReadByte();
+                if (seat == 0 || seat >= room.Players.Length || !room.Players[seat].IsCreated
+                    || !NetProtocol.ValidDriverSound(kind, value) || driver.BeginSend(room.Players[seat], out var sound) != 0) return;
+                sound.WriteByte(type); sound.WriteByte(seat); sound.WriteByte(kind); sound.WriteByte(value);
+                driver.EndSend(sound);
+                return;
+            }
             if (type != NetProtocol.Snapshot && type != NetProtocol.Finish && type != NetProtocol.Actors && type != NetProtocol.Shot && type != NetProtocol.Standings) return;
             if (type == NetProtocol.Actors && room.Mode != 1) return;
             if (type == NetProtocol.Standings && (room.Mode != 0 || length != 12)) return;

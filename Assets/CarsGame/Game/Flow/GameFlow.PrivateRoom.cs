@@ -22,6 +22,7 @@ namespace RacingGame
         void StartMatch();
         void Leave();
         void ReportFinish(RaceResults result);
+        void SendHeatCue(GameObject driverCar, bool overheated);
     }
 
     public sealed partial class GameFlow

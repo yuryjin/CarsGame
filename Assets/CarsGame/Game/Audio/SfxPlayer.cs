@@ -42,6 +42,8 @@ namespace RacingGame
         private float appliedVolume = -1f;
         private SfxVoicePicker worldPicker, uiPicker;
         private AudioListener listener;
+        /// <summary>Frame of the latest interface sound, so a button click stays quiet when its action already spoke.</summary>
+        public int LastUiFrame { get; private set; } = -1;
         // Advances only while audio runs, so voices paused by AudioListener.pause stay reserved.
         private float clock;
 
@@ -104,6 +106,7 @@ namespace RacingGame
         public void PlayUi(AudioClip clip, float vol = 1f, float pitch = 1f)
         {
             if (clip == null || ui == null) return;
+            LastUiFrame = Time.frameCount;
             int i = uiPicker.Pick(clip, vol, Seconds(clip, pitch), clock);
             if (i < 0) return;
             uiGain[i] = vol;

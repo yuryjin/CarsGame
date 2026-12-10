@@ -9,6 +9,35 @@ namespace RacingGame.Net
         private const int ActorsPerPacket = 20, MaxActors = 96;
         private readonly List<RoomActor> actors = new List<RoomActor>(MaxActors);
         private uint actorSequence;
+        private readonly BarrierScrapeContact[] scrapeContacts = new BarrierScrapeContact[NetProtocol.Seats];
+        private readonly bool[] scraping = new bool[NetProtocol.Seats];
+
+        public void SendHeatCue(GameObject driverCar, bool overheated)
+        {
+            if (State != RoomState.Playing || Seat != 0 || race == null) return;
+            int slot = DriverSeat(driverCar);
+            if (slot > 0 && slot < NetProtocol.Seats && GameFlow.IsRoomDriver(slot))
+                SendDriverSound(slot, NetProtocol.HeatSound, (byte)(overheated ? 1 : 0));
+        }
+
+        private void SendScrapeSounds()
+        {
+            for (int slot = 1; slot < scrapeContacts.Length; slot++)
+            {
+                var contact = scrapeContacts[slot];
+                if (contact == null) continue;
+                byte speed = (byte)Mathf.Clamp(Mathf.RoundToInt(contact.Speed), 0, NetProtocol.MaxScrapeSpeed);
+                if ((speed > 0 || scraping[slot]) && SendDriverSound(slot, NetProtocol.ScrapeSound, speed))
+                    scraping[slot] = speed > 0;
+            }
+        }
+
+        private bool SendDriverSound(int slot, byte kind, byte value)
+        {
+            if (driver.BeginSend(peer, out var w) != 0) return false;
+            w.WriteByte(NetProtocol.DriverSound); w.WriteByte((byte)slot); w.WriteByte(kind); w.WriteByte(value);
+            return driver.EndSend(w) > 0;
+        }
 
         private void SendActors(MissionDirector mission)
         {

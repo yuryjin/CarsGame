@@ -13,6 +13,10 @@ namespace RacingGame.Net
         public const byte CreateRoom = 10, JoinRoom = 11, Lobby = 12, StartMatch = 13, BeginMatch = 14;
         public const byte Input = 15, Snapshot = 16, Finish = 17, Leave = 18, Closed = 19, Rejected = 20;
         public const byte Actors = 21, Shot = 22, Standings = 23;
+        public const byte DriverSound = 24; // host → one guest: seat, kind, value
+        internal const byte HeatSound = 0, ScrapeSound = 1, MaxScrapeSpeed = 127;
+        internal static bool ValidDriverSound(byte kind, byte value) =>
+            kind == HeatSound && value <= 1 || kind == ScrapeSound && value <= MaxScrapeSpeed;
         public const byte RoomVersion = 2;
         public const int Seats = 4, InputBytes = 18;
 

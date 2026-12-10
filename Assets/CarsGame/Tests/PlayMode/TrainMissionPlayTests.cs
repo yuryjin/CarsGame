@@ -148,8 +148,18 @@ namespace RacingGame.Tests
             Assert.AreEqual(TrainOutcome.Running, mission.Outcome);
             drive.DropBack = false;
             int restartedAt = SimulationDriver.Instance.Tick;
+            var voices = SfxPlayer.Instance.GetComponentsInChildren<AudioSource>();
+            float lastPitch = 0f;
+            for (int second = 1; second < TrainMission.HoldSeconds; second++)
+            {
+                for (int i = 0; i < 4500 && mission.CaptureProgress * TrainMission.HoldSeconds < second; i++) yield return null;
+                var click = System.Array.Find(voices, source => source.clip == SfxSynth.TrainRatchet && source.pitch > lastPitch);
+                Assert.IsNotNull(click, $"Missing rising lock click at capture second {second}");
+                lastPitch = click.pitch;
+            }
             for (int i = 0; i < 4500 && race.State == RaceState.Racing; i++) yield return null;
             AssertAward(TrainOutcome.CapturedOnTrain);
+            Assert.IsTrue(System.Array.Exists(voices, source => source.clip == SfxSynth.TrainLatch), "The lock must open on the final tick");
             Assert.GreaterOrEqual(SimulationDriver.TicksToSeconds(SimulationDriver.Instance.Tick - restartedAt), TrainMission.HoldSeconds);
             Debug.Log($"[TrainChase] moving transfer={Elapsed:F2}s hold={mission.CaptureProgress:P0} kills={race.Results.Player.Kills} reward={flow.LastReward}");
             for (int i = 0; i < 8; i++) yield return null;

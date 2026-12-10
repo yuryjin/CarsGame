@@ -747,6 +747,13 @@ namespace RacingGame
                 if (TryGetComponent<RaceParticipant>(out var participant) && participant.isPlayer) roomResetRequested = true;
                 return;
             }
+            ReturnToRecoveryPose();
+            if (health == null) health = GetComponent<CarHealth>();
+            if (health != null) health.PlayReconstruction();
+        }
+
+        internal void ReturnToRecoveryPose()
+        {
             if (status == null) status = GetComponent<CarStatus>();
             if (status != null) status.ClearAllStatuses();
 

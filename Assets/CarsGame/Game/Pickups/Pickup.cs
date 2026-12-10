@@ -160,12 +160,14 @@ namespace RacingGame
             var health = car.GetComponent<CarHealth>();
             if (health != null && health.IsDead) return;      // wrecks take nothing
 
+            AudioClip cue = null;
             switch (kind)
             {
                 case PickupKind.Health:
                 {
                     if (health == null || health.Health >= health.maxHealth) return;
                     health.Heal(healAmount);
+                    cue = SfxSynth.PickupFor(kind);
                     break;
                 }
                 case PickupKind.Ammo:
@@ -174,11 +176,14 @@ namespace RacingGame
                     var w = car.GetComponent<CarWeapons>();
                     if (c != null) c.RefillAmmo();
                     if (w != null) w.RefillAll();
+                    if (c != null || w != null) cue = SfxSynth.PickupFor(kind);
                     break;
                 }
                 case PickupKind.Nitro:
                 {
                     car.ApplyBoost(nitroSeconds);
+                    car.GetComponent<EngineAudio>()?.OnNitroPickedUp(nitroSeconds);
+                    cue = SfxSynth.PickupFor(kind);
                     break;
                 }
                 case PickupKind.Item:
@@ -188,10 +193,12 @@ namespace RacingGame
                     {
                         health.Heal(itemRepairHeal);
                         if (status != null) status.ClearDebuffs();
+                        cue = SfxSynth.RepairRatchet;
                     }
                     else if (status != null)
                     {
                         status.ApplyStatus(StatusKind.Shield, itemShieldDuration);
+                        cue = SfxSynth.ShieldUp;
                     }
                     break;
                 }
@@ -203,10 +210,7 @@ namespace RacingGame
             {
                 EffectPool.Instance.PlayFlash(transform.position + Vector3.up * 0.9f, new Color(0.8f, 1f, 0.9f), 0.3f, 1.6f, 5f, 3f, combat: false);
             }
-            if (SfxPlayer.Instance != null)
-            {
-                SfxPlayer.Instance.Play(SfxSynth.LapDing, transform.position, 0.6f, kind == PickupKind.Nitro ? 1.3f : 1f);
-            }
+            if (cue != null) SfxPlayer.Instance.Play(cue, transform.position, .65f);
             gameObject.SetActive(false);
             PickedUp?.Invoke(this, car);
         }

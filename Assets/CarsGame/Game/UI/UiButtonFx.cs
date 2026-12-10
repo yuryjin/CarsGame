@@ -1,14 +1,17 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace RacingGame
 {
     /// <summary>
     /// Adds responsive visual scale bounce and UI audio cues to buttons on hover and press.
-    /// Runs on unscaled time so it works smoothly in menus and pause screens.
+    /// Runs on unscaled time so it works smoothly in menus and pause screens. A click sounds only when the
+    /// action itself stayed silent (a purchase, an equip or a screen change already has its own cue), and a
+    /// press on a button that cannot act knocks dully instead.
     /// </summary>
-    public sealed class UiButtonFx : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler, ISelectHandler, IDeselectHandler
+    public sealed class UiButtonFx : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler, IPointerClickHandler, ISelectHandler, IDeselectHandler
     {
         [SerializeField] private float hoverScale = 1.008f;
         [SerializeField] private float pressScale = 0.985f;
@@ -27,6 +30,15 @@ namespace RacingGame
             baseScale = transform.localScale;
             targetScale = baseScale;
             button = GetComponent<Selectable>();
+            // Listeners run in the order added; the factory adds the action first, so its own cue is already known here.
+            if (button is Button press) press.onClick.AddListener(ClickCue);
+        }
+
+        private void ClickCue()
+        {
+            if (!playSound) return;
+            var player = SfxPlayer.Instance;
+            if (player.LastUiFrame != Time.frameCount) player.PlayUi(SfxSynth.UiClick, 0.7f);
         }
 
         private void OnEnable()
@@ -52,10 +64,9 @@ namespace RacingGame
             if (button != null && !button.interactable) return;
             isHovered = true;
             UpdateTarget();
-            if (playSound && SfxPlayer.Instance != null)
-            {
-                SfxPlayer.Instance.PlayUi(SfxSynth.Beep);
-            }
+            // A finger touching a button is about to press it: the click alone is enough.
+            if (playSound && !(eventData is ExtendedPointerEventData touch && touch.pointerType == UIPointerType.Touch))
+                SfxPlayer.Instance.PlayUi(SfxSynth.UiHover, 0.5f);
         }
 
         public void OnPointerExit(PointerEventData eventData)
@@ -78,9 +89,17 @@ namespace RacingGame
             UpdateTarget();
         }
 
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (playSound && button != null && !button.interactable && eventData.button == PointerEventData.InputButton.Left)
+                SfxPlayer.Instance.PlayUi(SfxSynth.UiDead, 0.6f);
+        }
+
         public void OnSelect(BaseEventData eventData)
         {
             if (button != null && !button.interactable) return;
+            // Keyboard and gamepad focus moves tick like a hover; focus restored by a screen rebuild stays quiet.
+            if (playSound && eventData is AxisEventData) SfxPlayer.Instance.PlayUi(SfxSynth.UiHover, 0.5f);
             if (button != null && button.navigation.mode != Navigation.Mode.None && button.targetGraphic != null)
             {
                 if (focusRing == null)

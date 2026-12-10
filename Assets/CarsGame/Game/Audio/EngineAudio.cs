@@ -6,7 +6,7 @@ namespace RacingGame
     /// <summary>
     /// The player car's continuous sound: engine with four virtual gears (pitch climbs through each
     /// gear, dips on the shift), load from the throttle, a nitro lift; tyre squeal from side slip; wind
-    /// that grows with speed. Three looping sources, clips synthesized once. Visual/audio only.
+    /// that grows with speed, barrier scrapes and the nearest passing motor. Visual/audio only.
     /// </summary>
     [RequireComponent(typeof(CarController))]
     public sealed class EngineAudio : MonoBehaviour
@@ -23,12 +23,17 @@ namespace RacingGame
         private CarController car;
         private PlayerDriverInput input;
         private AudioSource engine, screech, wind;
-        private AudioSource asphalt, sand, bridge;
+        private AudioSource asphalt, sand, bridge, passingMotor, scrape;
+        private const float PassRange = 24f;
+        private BarrierScrapeContact scrapeContact;
+        private float roomScrapeSpeed, roomScrapeUntil;
+        private CarController rival;
         private Vector3 contacts, rollingMix;
         private float nextSurfaceSample;
         private int gear;
         private float dipUntil;
         private bool wasBoosting, running;
+        private int pickupBoostUntilTick = -1;
         private float nextCrash;
         private float screechGain;
 
@@ -47,6 +52,13 @@ namespace RacingGame
             asphalt = MakeSource("Asphalt", SfxSynth.TireRoll(TireSurface.Asphalt));
             sand = MakeSource("Sand", SfxSynth.TireRoll(TireSurface.Sand));
             bridge = MakeSource("Bridge", SfxSynth.TireRoll(TireSurface.Bridge));
+            scrape = MakeSource("Scrape", SfxSynth.BarrierScrape);
+            passingMotor = MakeSource("PassingMotor", null);
+            passingMotor.spatialBlend = 1f;
+            passingMotor.rolloffMode = AudioRolloffMode.Linear;
+            passingMotor.minDistance = 10f;
+            passingMotor.maxDistance = PassRange + 12f; // allow for the chase camera behind the driver
+            passingMotor.dopplerLevel = 0f; // pitch uses car velocities even on kinematic room replicas
         }
 
         private AudioSource MakeSource(string name, AudioClip clip)
@@ -65,10 +77,15 @@ namespace RacingGame
             if (!on)
             {
                 asphalt.Stop(); sand.Stop(); bridge.Stop();
+                passingMotor.Stop(); scrape.Stop();
+                roomScrapeSpeed = 0f;
+                rival = null;
                 contacts = rollingMix = Vector3.zero;
             }
             if (on)
             {
+                if (!GameFlow.RoomReplica && scrapeContact == null)
+                    scrapeContact = GetComponent<BarrierScrapeContact>() ?? gameObject.AddComponent<BarrierScrapeContact>();
                 var body = GetComponent<CarBody>();
                 var clip = SfxSynth.EngineFor(body != null ? body.Class : BodyClass.Sport);
                 if (engine.clip != clip) { engine.Stop(); engine.clip = clip; }
@@ -114,7 +131,8 @@ namespace RacingGame
             if (Time.unscaledTime < dipUntil) pitch -= shiftDip;
             bool boosting = car.IsBoosting;
             if (boosting) pitch *= nitroPitch;
-            if (boosting && !wasBoosting) SfxPlayer.Instance.PlayUi(SfxSynth.NitroHiss, 0.7f);
+            if (boosting && !wasBoosting && SimulationDriver.Instance.Tick >= pickupBoostUntilTick)
+                SfxPlayer.Instance.PlayUi(SfxSynth.NitroHiss, 0.7f);
             wasBoosting = boosting;
             engine.pitch = Mathf.Lerp(engine.pitch, pitch, 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime));
             engine.volume = (Mathf.Lerp(0.22f, 0.5f, throttle) + (boosting ? 0.08f : 0f)) * master;
@@ -130,6 +148,7 @@ namespace RacingGame
             {
                 nextSurfaceSample = Time.unscaledTime + .06f;
                 contacts = car.TireContactMix();
+                SelectPassingMotor();
             }
             rollingMix = Vector3.Lerp(rollingMix, contacts, 1f - Mathf.Exp(-9f * Time.unscaledDeltaTime));
             float rolling = Mathf.InverseLerp(3f, 70f, speed) * master;
@@ -137,9 +156,66 @@ namespace RacingGame
             Roll(asphalt, rollingMix.x * rolling * .19f, tirePitch);
             Roll(sand, rollingMix.y * rolling * .29f, tirePitch);
             Roll(bridge, rollingMix.z * rolling * .34f, tirePitch);
+            float scrapeSpeed = Time.time < roomScrapeUntil ? roomScrapeSpeed : 0f;
+            if (scrapeContact != null) scrapeSpeed = scrapeContact.Speed;
+            Roll(scrape, Mathf.Clamp01(scrapeSpeed / 18f) * .55f * master, Mathf.Lerp(.78f, 1.28f, scrapeSpeed / 25f));
+            UpdatePassingMotor(master);
             wind.volume = speedNorm * speedNorm * speedNorm * 0.3f * master;
             wind.pitch = 0.8f + 0.4f * speedNorm;
         }
+
+        // The nitro pickup plays its own hiss before the next simulated boost and rendered engine update.
+        public void OnNitroPickedUp(float seconds) =>
+            pickupBoostUntilTick = Mathf.Max(pickupBoostUntilTick, SimulationDriver.Instance.Tick + SimulationDriver.SecondsToTicks(seconds));
+
+        // Replicas have kinematic bodies. Stop the loop even if the host's separation packet is lost.
+        public void ApplyRoomScrape(float speed)
+        {
+            if (!GameFlow.RoomReplica || !running) return;
+            roomScrapeSpeed = speed;
+            roomScrapeUntil = Time.time + .2f;
+        }
+
+        private void SelectPassingMotor()
+        {
+            CarController nearest = null;
+            float best = PassRange * PassRange;
+            var cars = RaceDirector.Instance.Cars;
+            for (int i = 0; i < cars.Count; i++)
+            {
+                var other = cars[i];
+                if (other == null || other == car || !other.isActiveAndEnabled || Mathf.Abs(other.SpeedKmh) < 6f) continue;
+                float distance = (other.transform.position - transform.position).sqrMagnitude;
+                if (distance >= best || !Teams.Hostile(gameObject, other.gameObject)) continue;
+                if (other.TryGetComponent<CarHealth>(out var health) && health.IsDead) continue;
+                nearest = other;
+                best = distance;
+            }
+            rival = nearest;
+            if (rival == null) return;
+            var body = rival.GetComponent<CarBody>();
+            var clip = SfxSynth.EngineFor(body != null ? body.Class : BodyClass.Sport);
+            if (passingMotor.clip != clip) { passingMotor.Stop(); passingMotor.clip = clip; }
+        }
+
+        private void UpdatePassingMotor(float master)
+        {
+            if (rival == null || !rival.isActiveAndEnabled)
+            {
+                if (passingMotor.isPlaying) passingMotor.Stop();
+                return;
+            }
+            passingMotor.transform.position = rival.transform.position;
+            Vector3 offset = rival.transform.position - transform.position;
+            Vector3 relativeVelocity = GameFlow.RoomReplica
+                ? (transform.forward * car.SpeedKmh - rival.transform.forward * rival.SpeedKmh) / 3.6f
+                : car.Body.linearVelocity - rival.Body.linearVelocity;
+            float closing = Vector3.Dot(relativeVelocity, offset.normalized);
+            float pitch = Mathf.Lerp(.83f, 1.58f, Mathf.Abs(rival.SpeedKmh) / Mathf.Max(1f, rival.maxSpeed));
+            float gain = Mathf.Clamp01(1f - offset.magnitude / PassRange);
+            Roll(passingMotor, gain * .62f * master, pitch * Mathf.Clamp(1f + closing * .014f, .75f, 1.28f));
+        }
+
         private static void Roll(AudioSource source, float gain, float pitch)
         {
             source.volume = gain;

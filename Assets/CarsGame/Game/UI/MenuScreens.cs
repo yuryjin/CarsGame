@@ -194,7 +194,10 @@ namespace RacingGame
             var save = PlatformGlue.Save;
             if (save != null && !save.LocalVersionTooNew && !RaceSettingsOpen && RaceCups.GrantCompleted(save.Data.progress)) save.MarkDirty();
             if (save != null && !save.LocalVersionTooNew && !RaceSettingsOpen && PlayerProgression.NormalizeLoadout(save.Data.progress)) save.MarkDirty();
-            if (current == "garage" && name != "garage" && !flow.IsTestDrive) previewBodyId = null;
+            if (current == "garage" && name != "garage" && !flow.IsTestDrive) { previewBodyId = null; GaragePreview.ForgetView(); }
+            if (string.IsNullOrEmpty(name)) MenuEngineRev.StopAny();
+            else if (!string.IsNullOrEmpty(current) && name != current && name != "replay" && current != "replay")
+                SfxPlayer.Instance.PlayUi(name == "main" ? SfxSynth.UiBack : SfxSynth.UiForward, 0.45f);
             var system = EventSystem.current;
             var previousFocus = system != null ? system.currentSelectedGameObject : null;
             string selected = current == name && previousFocus != null ? previousFocus.name : null;

@@ -9,7 +9,7 @@ namespace RacingGame
     /// missing asset never silences the game. Synth clips are created once per session; playback
     /// goes through <see cref="SfxPlayer"/>.
     /// </summary>
-    public static class SfxSynth
+    public static partial class SfxSynth
     {
         private const int Rate = 22050;
         private static AudioClip engine, shot, hit, lapDing, beep, go, finish, wreck, trainWhistle, crawlerTracks;
@@ -121,6 +121,14 @@ namespace RacingGame
             float smooth = 0f;
             return asphaltRoll ??= Loop("tire_asphalt", 1f, t => smooth = .79f * smooth + .21f * Noise());
         }
+
+        private static AudioClip barrierScrape;
+        public static AudioClip BarrierScrape => barrierScrape ??= Loop("sfx_barrier_scrape", 1f, t =>
+        {
+            float chatter = .65f + .35f * Mathf.Cos(2f * Mathf.PI * 37f * t);
+            float metal = Saw(673f, t) * .22f + Saw(1049f, t) * .13f;
+            return chatter * (metal + Noise() * .42f);
+        });
 
         /// <summary>Tyre squeal: the recorded skid loop, else band-limited noise (running average) plus a wavering 1.1 kHz tone.</summary>
         public static AudioClip Screech => SfxLibrary.Get("tire_screech") ?? SynthScreech;
