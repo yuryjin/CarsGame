@@ -1,0 +1,73 @@
+Upstream archive com.scenario.unity-0.3.0.tgz
+https://github.com/scenario-labs/unity-plugin/releases/tag/unity-plugin-v0.3.0
+SHA-256 3bf9694f6251bc79ebdd83521d37e3945916fcaa76bbaf0f83deb813582d139c
+
+To rebuild on Linux, unpack the verified upstream archive in a clean directory.
+From that directory, use the CarsGame checkout for the patch and output paths.
+
+    patch -d package -p1 < "$CARSGAME/Tools/scenario/unity-6.5.patch"
+    tar --sort=name --format=ustar --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - package | gzip -n -9 > "$CARSGAME/Packages/com.scenario.unity-0.3.0-carsgame.1.tgz"
+
+--- a/Editor/Unity/SceneActions.cs
++++ b/Editor/Unity/SceneActions.cs
+@@ -48,7 +48,17 @@
+         public SlotItem Item() => new SlotItem { AssetId = AssetId, Source = Source, Kind = Kind, Label = Label };
+
+         /// <summary>Changes when what the overlay shows would change.</summary>
+-        public string Signature => $"{Mode}|{Kind}|{Label}|{(Target != null ? Target.GetInstanceID() : 0)}|{(Source != null ? Source.GetInstanceID() : 0)}|{PlayableIssue}";
++        public string Signature => $"{Mode}|{Kind}|{Label}|{SelectionId(Target)}|{SelectionId(Source)}|{PlayableIssue}";
++
++        static string SelectionId(Object value)
++        {
++            if (value == null) return "0";
++#if UNITY_6000_5_OR_NEWER
++            return value.GetEntityId().ToString();
++#else
++            return value.GetInstanceID().ToString();
++#endif
++        }
+     }
+
+     /// <summary>
+--- a/Tests/Editor/ImportTests.cs
++++ b/Tests/Editor/ImportTests.cs
+@@ -266,7 +266,7 @@
+             var placed = Place(OutputTypes.Material, files, "Mossy stone", target, create: false);
+             var material = target.GetComponent<Renderer>().sharedMaterial;
+             Assert.IsTrue(placed.Asset != null, "the returned material is alive");
+-            Assert.AreEqual(placed.Asset.GetInstanceID(), material.GetInstanceID());
++            Assert.AreEqual(placed.Asset, material);
+             StringAssert.StartsWith(_folder + "/", AssetDatabase.GetAssetPath(material));
+             Assert.IsNotNull(material.mainTexture, "albedo");
+             var normalSlot = material.HasProperty("_BumpMap") ? "_BumpMap" : "_NormalMap";
+@@ -304,7 +304,7 @@
+                 Assert.IsNotNull(material, placed.Message);
+                 Assert.AreEqual("Skybox/Panoramic", material.shader.name);
+                 Assert.IsNotNull(material.GetTexture("_MainTex"));
+-                if (MaterialBuilder.Current != Pipeline.HighDefinition) Assert.AreEqual(material.GetInstanceID(), RenderSettings.skybox.GetInstanceID());
++                if (MaterialBuilder.Current != Pipeline.HighDefinition) Assert.AreEqual(material, RenderSettings.skybox);
+             }
+             finally
+             {
+@@ -533,9 +533,9 @@
+             {
+                 // An object in an unsaved scene: its GlobalObjectId does not resolve, the path does.
+                 var byPath = new JobRow { PlaceTarget = "", PlaceTargetPath = Placer.PathOf(child) };
+-                Assert.AreEqual(child.GetInstanceID(), ScenarioService.ResolveTarget(byPath)?.GetInstanceID());
++                Assert.AreEqual(child, ScenarioService.ResolveTarget(byPath));
+                 var both = new JobRow { PlaceTarget = GlobalObjectId.GetGlobalObjectIdSlow(child).ToString(), PlaceTargetPath = Placer.PathOf(child) };
+-                Assert.AreEqual(child.GetInstanceID(), ScenarioService.ResolveTarget(both)?.GetInstanceID());
++                Assert.AreEqual(child, ScenarioService.ResolveTarget(both));
+                 Assert.IsNull(ScenarioService.ResolveTarget(new JobRow { PlaceTargetPath = parent.name + "/Missing" }));
+                 Assert.IsNull(ScenarioService.ResolveTarget(new JobRow()));
+             }
+--- a/package.json
++++ b/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "com.scenario.unity",
+-  "version": "0.3.0",
++  "version": "0.3.0-carsgame.1",
+   "displayName": "Scenario",
+   "description": "Generate images, video, 3D models, character animations, materials, skyboxes and audio with every Scenario model, inside the Unity Editor. Retexture, edit, remesh, rig, animate and split 3D models in place. Results land as wired Unity assets with their provenance. Agents (Claude Code, Codex, Cursor) can drive it through a local MCP server.",
+   "unity": "6000.0",
