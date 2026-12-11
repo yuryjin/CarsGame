@@ -148,6 +148,68 @@ namespace RacingGame.Tests
         }
 
         [UnityTest, Timeout(180000)]
+        public IEnumerator ShotShowsMuzzleStarTracerAndSpringRecoil()
+        {
+            Time.captureDeltaTime = SimulationDriver.FixedStep;
+            yield return SceneManager.LoadSceneAsync("SampleScene");
+            float deadline = Time.realtimeSinceStartup + 60f;
+            while (!PlatformGlue.IsReady && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsTrue(PlatformGlue.IsReady);
+            yield return null; yield return null;
+            saved = JsonUtility.ToJson(PlatformGlue.Save.Data);
+            PlatformGlue.Save.Data.settings.cameraShake = false;
+            PlatformGlue.Save.Data.settings.reducedCombatFlashes = false;
+            flow = Object.FindAnyObjectByType<GameFlow>();
+            var race = flow.GetComponent<RaceManager>();
+            practice = Object.Instantiate(System.Array.Find(flow.events, e => e.eventId == "e1"));
+            practice.aiCountOverride = 1; practice.pickupCount = 0;
+            flow.StartRace(practice, flow.tiers[0]);
+            while (race.State == RaceState.Countdown) yield return null;
+            var position = new Vector3(0f, 1000f, 0f);
+            foreach (var p in race.Participants)
+            {
+                p.Car.inputEnabled = false;
+                p.Car.Body.constraints = RigidbodyConstraints.FreezeAll;
+                p.Car.Teleport(position + Vector3.forward * (p.isPlayer ? 0f : 60f), Quaternion.identity);
+                Stop(p.Progress); Stop(p.GetComponent<AiGunner>()); Stop(p.GetComponent<PlayerDriverInput>());
+                if (!p.isPlayer) Stop(p.GetComponent<CarCannon>());
+            }
+            var cannon = race.Player.GetComponent<CarCannon>();
+            race.Player.Car.Weapons.SetPrimaryType(PrimaryWeaponType.Cannon);
+            Vector3 target = position + Vector3.forward * 20f + Vector3.up * 0.65f;
+            for (int frame = 0; frame < 100; frame++) { cannon.CommitAim(target); yield return null; }
+            Vector3 rest = cannon.barrel.localPosition;
+            Assert.IsTrue(cannon.TryFire());
+            yield return null;   // one frame: the recoil spring moves the barrel, the star is still inside its 0.11 s life
+
+            var pool = EffectPool.Current;
+            Assert.NotNull(pool);
+            bool starActive = false;
+            foreach (var t in pool.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("MuzzleStar") && t.gameObject.activeInHierarchy) starActive = true;
+            Assert.IsTrue(starActive, "The shot must light a muzzle star");
+
+            Projectile shell = null;
+            foreach (var p in Object.FindObjectsByType<Projectile>(FindObjectsSortMode.None)) if (p.IsLive) shell = p;
+            Assert.NotNull(shell, "The shot must spawn a live shell");
+            var trail = shell.GetComponent<TrailRenderer>();
+            Assert.NotNull(trail);
+            Assert.NotNull(trail.sharedMaterial, "The tracer needs the additive material, never magenta");
+            Assert.IsTrue(trail.emitting, "The shell must leave a tracer");
+            Assert.Greater((cannon.barrel.localPosition - rest).magnitude, 0.05f, "The barrel must kick back");
+            for (int frame = 0; frame < 2; frame++) yield return null;   // star mid-pop, tracer stretched behind the shell
+            MuzzleLuminance(Camera.main, cannon.muzzle.position, System.Environment.GetEnvironmentVariable("CG_FLASH_SHOTS"), "animation-star-tracer");
+
+            for (int frame = 0; frame < 300; frame++) yield return null;   // 6 simulated seconds: shell lifetime is 4 s
+            bool anyStar = false;
+            foreach (var t in pool.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("MuzzleStar") && t.gameObject.activeInHierarchy) anyStar = true;
+            Assert.IsFalse(anyStar, "The muzzle star must expire");
+            Assert.IsFalse(trail.emitting, "The tracer stops when the shell returns to the pool");
+            Assert.Less((cannon.barrel.localPosition - rest).magnitude, 0.01f, "The barrel settles back to rest");
+        }
+
+        [UnityTest, Timeout(180000)]
         public IEnumerator DamageShieldRepairAndFirstHitHaveConsistentFeedback()
         {
             Time.captureDeltaTime = SimulationDriver.FixedStep;

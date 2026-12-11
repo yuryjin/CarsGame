@@ -230,7 +230,7 @@ namespace RacingGame
                 Material = shellMaterial
             });
             ShotsFired++;
-            if (EffectPool.Current != null) EffectPool.Current.PlayFlash(muzzle.position, new Color(1f, 0.2f, 0.3f), 0.12f, 0.6f, 6f, 4f);
+            if (EffectPool.Current != null) EffectPool.Current.PlayMuzzle(muzzle.position, (aimPoint - muzzle.position).normalized, new Color(1f, 0.2f, 0.3f), 1.2f);
         }
 
         // Visual only: the laser shows the lock, thin while aiming and flaring just before the burst.

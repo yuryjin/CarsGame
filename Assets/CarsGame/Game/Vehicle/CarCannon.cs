@@ -54,7 +54,7 @@ namespace RacingGame
         private int reloadDoneTick = -1;
         private int nextFireTick;
         private bool wantsFire;
-        private float recoilOffset;
+        private float recoilOffset, recoilVelocity;
         private Vector3 barrelRestPosition;
         private Quaternion turretRestRotation, barrelRestRotation;
         private float turretYaw, barrelPitch;
@@ -245,8 +245,11 @@ namespace RacingGame
 
         private void Update()
         {
-            // Barrel recoil spring-back (visual only)
-            recoilOffset = Mathf.MoveTowards(recoilOffset, 0f, Time.deltaTime * 1.2f);
+            // Barrel recoil: underdamped spring so the barrel snaps back with a hint of overshoot (visual only).
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            recoilVelocity += (-recoilOffset * 320f - recoilVelocity * 24f) * dt;
+            recoilOffset += recoilVelocity * dt;
+            if (Mathf.Abs(recoilOffset) < 0.002f && Mathf.Abs(recoilVelocity) < 0.02f) { recoilOffset = 0f; recoilVelocity = 0f; }
             if (barrel != null) barrel.localPosition = barrelRestPosition - barrel.localRotation * Vector3.forward * recoilOffset;
             specialAttack?.UpdateVisual();
         }
@@ -413,13 +416,38 @@ namespace RacingGame
                 }
             }
 
-            recoilOffset = 0.18f;
+            recoilOffset = 0.22f;
+            recoilVelocity = 0f;
             var pool = EffectPool.Current ?? EffectPool.Instance;
-            if (pool != null) pool.PlayMuzzle(muzzlePos);
+            if (pool != null) pool.PlayMuzzle(muzzlePos, direction, MuzzleColor(profile), MuzzleScale(profile));
             WeaponSounds.Fire(profile, muzzlePos, tick);
             if (rb != null) rb.AddForceAtPosition(-direction * recoilForce, muzzlePos, ForceMode.Impulse);
 
             return true;
+        }
+
+        private static Color MuzzleColor(PrimaryWeaponType type)
+        {
+            switch (type)
+            {
+                case PrimaryWeaponType.FreezeGun: case PrimaryWeaponType.EmpGun: return new Color(0.55f, 0.85f, 1f);
+                case PrimaryWeaponType.HomingRocket: return new Color(1f, 0.5f, 0.15f);
+                default: return new Color(1f, 0.75f, 0.3f);
+            }
+        }
+
+        private static float MuzzleScale(PrimaryWeaponType type)
+        {
+            switch (type)
+            {
+                case PrimaryWeaponType.MachineGun: return 0.55f;
+                case PrimaryWeaponType.Autocannon: return 0.85f;
+                case PrimaryWeaponType.Shotgun: return 1.15f;
+                case PrimaryWeaponType.TwinCannon: return 1.2f;
+                case PrimaryWeaponType.Sniper: return 1.25f;
+                case PrimaryWeaponType.HeavyCannon: return 1.45f;
+                default: return 1f;
+            }
         }
 
         /// <summary>Also used by the inactive garage template; creates visuals without registering a live car.</summary>

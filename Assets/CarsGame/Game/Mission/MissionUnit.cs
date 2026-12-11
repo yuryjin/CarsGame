@@ -187,7 +187,7 @@ namespace RacingGame
                 Kind = kind, Weapon = weapon, Impact = impact, Material = material != null ? material : MissionArt.EnemyShell
             });
             var pool = EffectPool.Current;
-            if (pool != null) pool.PlayMuzzle(muzzle);
+            if (pool != null) pool.PlayMuzzle(muzzle, velocity.normalized, new Color(1f, 0.6f, 0.25f));
         }
 
         /// <summary>Where to point a shell of <paramref name="speed"/> so it meets a target holding its velocity (gravity included).</summary>

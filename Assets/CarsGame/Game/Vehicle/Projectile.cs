@@ -37,6 +37,8 @@ namespace RacingGame
         private PrimaryWeaponType visualType;
         private bool visualInitialized;
         private MaterialPropertyBlock visualTint;
+        private TrailRenderer trail;
+        private Transform flame, spinner;
         public int RicochetsRemaining => ricochets;
         private readonly List<Collider> ignoredOwnerColliders = new List<Collider>(16);
 
@@ -67,6 +69,16 @@ namespace RacingGame
             p.rb = rb;
             p.shellCollider = go.GetComponent<Collider>();
             p.shellRenderer = go.GetComponent<Renderer>();
+            var trail = go.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = Resources.Load<Material>("FX_FlashAdditive");
+            trail.enabled = trail.sharedMaterial != null;   // no material: no tracer, never a magenta streak
+            trail.time = 0.14f;
+            trail.startWidth = 0.09f;
+            trail.endWidth = 0.02f;
+            trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            trail.receiveShadows = false;
+            trail.emitting = false;
+            p.trail = trail;
             go.SetActive(false);
             return p;
         }
@@ -76,6 +88,7 @@ namespace RacingGame
             if (rb == null) rb = GetComponent<Rigidbody>();
             if (shellCollider == null) shellCollider = GetComponent<Collider>();
             if (shellRenderer == null) shellRenderer = GetComponent<Renderer>();
+            if (trail == null) trail = GetComponent<TrailRenderer>();
         }
 
         public void Activate(RaceDirector owningDirector, in ProjectileSpawn spawn)
@@ -122,6 +135,7 @@ namespace RacingGame
             transform.position = spawn.Position;
             transform.rotation = Quaternion.LookRotation(spawn.Velocity.sqrMagnitude > 0.01f ? spawn.Velocity : Vector3.forward);
             gameObject.SetActive(true);
+            ConfigureTrail();
 
             // Never hit the car that fired us (the muzzle sits inside the owner's body box).
             // The pairs are remembered so they can be cleared when the shell is recycled.
@@ -164,6 +178,40 @@ namespace RacingGame
                     transform.rotation = Quaternion.LookRotation(newVel);
                 }
             }
+
+            // Render-only life: the rocket flame flickers and the ricochet saw spins in flight.
+            if (flame != null) flame.localScale = new Vector3(0.3f, 0.3f, 0.7f + 0.35f * Mathf.Abs(Mathf.Sin(Time.time * 47f)));
+            if (spinner != null) spinner.localRotation = Quaternion.Euler(0f, Time.time * 1400f, 0f);
+        }
+
+        private void ConfigureTrail()
+        {
+            if (trail == null || !trail.enabled) return;
+            trail.Clear();
+            Color c = TrailColor();
+            trail.startColor = new Color(c.r, c.g, c.b, 0.9f);
+            trail.endColor = new Color(c.r, c.g, c.b, 0f);
+            bool machineGun = kind == ProjectileKind.MachineGun;
+            bool rocket = Weapon == PrimaryWeaponType.HomingRocket;
+            trail.time = machineGun ? 0.08f : rocket ? 0.3f : 0.14f;
+            trail.startWidth = machineGun ? 0.05f : rocket ? 0.15f : 0.09f;
+            trail.endWidth = trail.startWidth * 0.2f;
+            trail.emitting = true;
+        }
+
+        private Color TrailColor()
+        {
+            if (kind == ProjectileKind.Freeze || Weapon == PrimaryWeaponType.FreezeGun) return new Color(0.55f, 0.9f, 1f);
+            switch (Weapon)
+            {
+                case PrimaryWeaponType.HomingRocket: return new Color(1f, 0.5f, 0.15f);
+                case PrimaryWeaponType.EmpGun: return new Color(0.6f, 0.8f, 1f);
+                case PrimaryWeaponType.GloveLauncher:
+                case PrimaryWeaponType.AnvilLauncher:
+                case PrimaryWeaponType.BowlingBall:
+                case PrimaryWeaponType.RicochetSaw: return WeaponArt.Tint(Weapon);
+                default: return new Color(1f, 0.72f, 0.3f);
+            }
         }
 
         public bool TryRicochet(Vector3 normal)
@@ -182,6 +230,7 @@ namespace RacingGame
             if (visualInitialized && visualType == weapon) return;
             visualInitialized = true;
             visualType = weapon;
+            flame = null; spinner = null;
             if (weaponVisual != null) { weaponVisual.gameObject.SetActive(false); WeaponArt.Destroy(weaponVisual.gameObject); }
             if (shellRenderer == null) return;
             bool custom = weapon == PrimaryWeaponType.GloveLauncher || weapon == PrimaryWeaponType.AnvilLauncher
@@ -222,10 +271,11 @@ namespace RacingGame
             {
                 WeaponArt.Part(weaponVisual, "RocketBody", PrimitiveType.Capsule, Vector3.zero, new Vector3(0.45f, 0.9f, 0.45f), metal).localRotation = Quaternion.Euler(90f, 0f, 0f);
                 WeaponArt.Cone(weaponVisual, "RocketNose", 0.3f, 0.6f, color).SetLocalPositionAndRotation(new Vector3(0f, 0f, 0.65f), Quaternion.Euler(90f, 0f, 0f));
-                WeaponArt.Part(weaponVisual, "RocketFlame", PrimitiveType.Sphere, new Vector3(0f, 0f, -0.85f), new Vector3(0.3f, 0.3f, 0.9f), WeaponArt.Material(new Color(1f, 0.45f, 0.05f), true));
+                flame = WeaponArt.Part(weaponVisual, "RocketFlame", PrimitiveType.Sphere, new Vector3(0f, 0f, -0.85f), new Vector3(0.3f, 0.3f, 0.9f), WeaponArt.Material(new Color(1f, 0.45f, 0.05f), true));
             }
             else
             {
+                spinner = weaponVisual;
                 WeaponArt.Part(weaponVisual, "SawDisc", PrimitiveType.Cylinder, Vector3.zero, new Vector3(1.6f, 0.08f, 1.6f), metal);
                 for (int i = 0; i < 12; i++)
                 {
@@ -325,6 +375,7 @@ namespace RacingGame
                 rb.linearVelocity = Vector3.zero;
                 rb.angularVelocity = Vector3.zero;
             }
+            if (trail != null) { trail.emitting = false; trail.Clear(); }
             gameObject.SetActive(false);
             if (director != null) director.ReturnToPool(this);
         }

@@ -4,9 +4,9 @@ using UnityEngine;
 namespace RacingGame
 {
     /// <summary>
-    /// Pre-built cheap flashes (expanding unlit sphere, optional point light on desktop) for
-    /// shots, impacts and wrecks. Nothing is allocated per effect: one shared material, one
-    /// MaterialPropertyBlock per flash, objects are toggled, never created or destroyed.
+    /// Pre-built cheap flashes (expanding unlit sphere, additive muzzle star, optional point light
+    /// on desktop) for shots, impacts and wrecks. Nothing is allocated per effect: shared materials,
+    /// one MaterialPropertyBlock per flash, objects are toggled, never created or destroyed.
     /// </summary>
     public sealed class EffectPool : MonoBehaviour
     {
@@ -27,10 +27,14 @@ namespace RacingGame
 
         [Tooltip("Flashes available at once; the oldest is recycled when exhausted.")]
         public int poolSize = 16;
+        [Tooltip("Star flashes available at once; the oldest is recycled when exhausted.")]
+        public int starPoolSize = 6;
         [Tooltip("Point lights are skipped on mobile: too costly for the forward mobile renderer.")]
         public bool useLights = true;
         [Tooltip("Assigned in the scene to avoid Shader.Find in builds. Falls back to URP/Unlit at runtime.")]
         public Material flashMaterial;
+        [Tooltip("Additive material for muzzle stars and tracer trails. Ships in Resources (FX_FlashAdditive).")]
+        public Material additiveFlashMaterial;
 
         private sealed class Flash
         {
@@ -43,8 +47,20 @@ namespace RacingGame
             public bool Active;
         }
 
+        private sealed class Star
+        {
+            public Transform Transform;
+            public Renderer Renderer;
+            public MaterialPropertyBlock Block;
+            public float Time, Duration, MaxScale, Spin;
+            public Color Color;
+            public bool Active;
+        }
+
         private readonly List<Flash> flashes = new List<Flash>();
-        private int nextIndex;
+        private readonly List<Star> stars = new List<Star>();
+        private int nextIndex, nextStarIndex;
+        private static Mesh starMesh;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
 
@@ -56,6 +72,8 @@ namespace RacingGame
             if (Application.isMobilePlatform || SystemInfo.deviceType == DeviceType.Handheld) useLights = false;
             if (flashMaterial == null) flashMaterial = BuildFallbackMaterial();
             if (flashMaterial != null) for (int i = 0; i < poolSize; i++) flashes.Add(Build(i));   // no material: no flashes, never a magenta sphere
+            if (additiveFlashMaterial == null) additiveFlashMaterial = BuildAdditiveMaterial();
+            if (additiveFlashMaterial != null) for (int i = 0; i < starPoolSize; i++) stars.Add(BuildStar(i));
         }
 
         private void OnDestroy() { if (instance == this) instance = null; }
@@ -105,7 +123,80 @@ namespace RacingGame
             Emit(Chips, position, 5, new Color(1f, 0.85f, 0.35f), 0.1f, 0.4f);
         }
 
-        public void PlayMuzzle(Vector3 position) => PlayFlash(position, new Color(1f, 0.75f, 0.3f), 0.12f, 0.45f, 5f, 4f);
+        public void PlayMuzzle(Vector3 position) => PlayMuzzle(position, Vector3.forward, new Color(1f, 0.75f, 0.3f));
+
+        /// <summary>Directional muzzle blast: core flash, spinning star, forward sparks and a wisp of smoke.</summary>
+        public void PlayMuzzle(Vector3 position, Vector3 direction, Color color, float scale = 1f)
+        {
+            if (direction.sqrMagnitude < 0.01f) direction = Vector3.forward;
+            direction.Normalize();
+            float intensity = PlatformGlue.Save?.Data.settings.reducedCombatFlashes == true ? 0.38f : 1f;
+            PlayFlash(position, color, 0.1f, 0.5f * scale, 5f * scale, 4f);
+            PlayStar(position + direction * (0.12f * scale), direction, Color.Lerp(color, Color.white, 0.55f) * intensity, 0.11f, 0.85f * scale);
+            Emit(Chips, position + direction * 0.1f, 4, new Color(1f, 0.85f, 0.4f) * intensity, 0.06f, 0.22f, direction * 10f, 2.5f);
+            Emit(Smoke, position + direction * (0.35f * scale) + Vector3.up * 0.08f, 1, new Color(0.6f, 0.58f, 0.55f, 0.35f), 0.3f * scale, 0.45f);
+        }
+
+        private void PlayStar(Vector3 position, Vector3 direction, Color color, float duration, float maxScale)
+        {
+            if (stars.Count == 0) return;
+            var s = stars[nextStarIndex];
+            nextStarIndex = (nextStarIndex + 1) % stars.Count;
+            s.Time = 0f; s.Duration = Mathf.Max(0.05f, duration); s.MaxScale = maxScale; s.Color = color;
+            s.Spin = Random.Range(-540f, 540f);
+            s.Transform.SetPositionAndRotation(position, Quaternion.LookRotation(direction) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
+            s.Transform.localScale = Vector3.one * 0.01f;
+            s.Active = true;
+            s.Transform.gameObject.SetActive(true);
+            ApplyStarColor(s, 1f);
+        }
+
+        private Star BuildStar(int i)
+        {
+            var go = new GameObject("MuzzleStar_" + i, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(transform, false);
+            go.GetComponent<MeshFilter>().sharedMesh = StarMesh();
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = additiveFlashMaterial;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            go.SetActive(false);
+            return new Star { Transform = go.transform, Renderer = r, Block = new MaterialPropertyBlock() };
+        }
+
+        // Flat four-point star in the XY plane, facing +Z: LookRotation along the barrel puts it across the muzzle.
+        private static Mesh StarMesh()
+        {
+            if (starMesh != null) return starMesh;
+            const float inner = 0.22f;
+            var vertices = new Vector3[9];
+            vertices[8] = Vector3.zero;
+            for (int i = 0; i < 4; i++)
+            {
+                float tip = i * Mathf.PI * 0.5f;
+                vertices[i * 2] = new Vector3(Mathf.Cos(tip), Mathf.Sin(tip), 0f);
+                float notch = tip + Mathf.PI * 0.25f;
+                vertices[i * 2 + 1] = new Vector3(Mathf.Cos(notch), Mathf.Sin(notch), 0f) * inner;
+            }
+            var triangles = new int[24];
+            for (int i = 0; i < 8; i++)
+            {
+                triangles[i * 3] = 8;
+                triangles[i * 3 + 1] = i;
+                triangles[i * 3 + 2] = (i + 1) % 8;
+            }
+            starMesh = new Mesh { name = "MuzzleStar", vertices = vertices, triangles = triangles };
+            starMesh.RecalculateBounds();
+            return starMesh;
+        }
+
+        private void ApplyStarColor(Star s, float alpha)
+        {
+            var c = s.Color; c.a = alpha;
+            s.Block.SetColor(BaseColorId, c);
+            s.Block.SetColor(ColorId, c);
+            s.Renderer.SetPropertyBlock(s.Block);
+        }
 
         public void PlayWreck(Vector3 position)
         {
@@ -127,7 +218,8 @@ namespace RacingGame
         private ParticleSystem Chips => chips != null ? chips : (chips = BuildBurst("Chips", maxChips, 5f, 11f, 1f, false));
         private ParticleSystem Smoke => smoke != null ? smoke : (smoke = BuildBurst("Smoke", maxSmoke, 0.6f, 2f, -0.05f, true));
 
-        private void Emit(ParticleSystem ps, Vector3 position, int count, Color color, float size, float lifetime)
+        private void Emit(ParticleSystem ps, Vector3 position, int count, Color color, float size, float lifetime,
+            Vector3 velocity = default, float spread = 0f)
         {
             if (ps == null) return;
             emitParams.position = position;
@@ -135,6 +227,8 @@ namespace RacingGame
             emitParams.startColor = color;
             emitParams.startSize = size;
             emitParams.startLifetime = lifetime;
+            // Zero velocity keeps the system's start speed; a set velocity overrides it (directional sparks).
+            emitParams.velocity = spread > 0f ? velocity + Random.insideUnitSphere * spread : velocity;
             ps.Emit(emitParams, count);
         }
 
@@ -185,6 +279,18 @@ namespace RacingGame
                 ApplyColor(f, 1f - t);
                 if (t >= 1f) { f.Active = false; f.Transform.gameObject.SetActive(false); }
             }
+            for (int i = 0; i < stars.Count; i++)
+            {
+                var s = stars[i];
+                if (!s.Active) continue;
+                s.Time += dt;
+                float t = Mathf.Clamp01(s.Time / s.Duration);
+                float pop = t < 0.25f ? t / 0.25f : 1f - (t - 0.25f) / 0.75f;
+                s.Transform.localScale = Vector3.one * Mathf.Max(0.01f, s.MaxScale * pop);
+                s.Transform.Rotate(0f, 0f, s.Spin * dt);
+                ApplyStarColor(s, 1f - t);
+                if (t >= 1f) { s.Active = false; s.Transform.gameObject.SetActive(false); }
+            }
         }
 
         private void ApplyColor(Flash f, float alpha)
@@ -213,6 +319,16 @@ namespace RacingGame
             m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             return m;
+        }
+
+        // Same shipping rule as the flash material: the Resources asset keeps the shader in the build.
+        private static Material BuildAdditiveMaterial()
+        {
+            var shipped = Resources.Load<Material>("FX_FlashAdditive");
+            if (shipped != null) return shipped;
+            var shader = Shader.Find("CarsGame/FlashAdditive");
+            if (shader == null) return null;   // no stars, never a magenta burst
+            return new Material(shader) { name = "FX_FlashAdditive_Runtime" };
         }
     }
 }
